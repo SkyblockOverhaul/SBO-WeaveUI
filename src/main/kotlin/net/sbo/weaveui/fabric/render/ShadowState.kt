@@ -1,10 +1,5 @@
 package net.sbo.weaveui.fabric.render
 
-//#if MC >= 26.3
-//$$ import com.mojang.renderpearl.api.pipeline.RenderPipeline
-//#else
-import com.mojang.blaze3d.pipeline.RenderPipeline
-//#endif
 import com.mojang.blaze3d.vertex.VertexConsumer
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.client.gui.render.TextureSetup
@@ -67,7 +62,7 @@ class ShadowState(private val pose: Matrix3x2f, private val s: PaintCommand.Shad
             .setLineWidth(packedParams)
     }
 
-    override fun pipeline(): RenderPipeline = GuiPipelines.BOX_SHADOW
+    override fun pipeline(): GuiPipelineRef = GuiPipelines.BOX_SHADOW
     override fun textureSetup(): TextureSetup = TextureSetup.noTexture()
     override fun scissorArea(): ScreenRectangle? = scissor
     override fun bounds(): ScreenRectangle? = bounds

@@ -36,6 +36,10 @@ group = "net.sbo"
 private val mcProject: String = project.name
 private val mcVersion: String = mcProject.replace("-fabric", "")
 
+// Fabric Loader: a version-specific fabricloader.version.<mc> wins over the shared one.
+private val fabricLoaderVersion: String =
+    (project.findProperty("fabricloader.version.$mcVersion") ?: project.property("fabricloader.version")).toString()
+
 private fun versionedProperty(name: String): String =
     project.property("$name.$mcVersion")?.toString() ?: throw AssertionError("build.gradle.kts needs updating for $mcProject")
 
@@ -129,7 +133,7 @@ tasks.named<ProcessResources>("processResources") {
         "mod_version" to project.property("mod.version"),
         "mod_group" to project.property("mod.group"),
         "mc_version_constraint" to (project.findProperty("mc$mcVersion.constraint")?.toString() ?: "~$mcVersion"),
-        "fabric_loader_version" to project.property("fabricloader.version"),
+        "fabric_loader_version" to fabricLoaderVersion,
         "fabric_api_version" to versionedProperty("fabricapi.version"),
         "fabric_language_kotlin_version" to project.property("fabriclanguagekotlin.version"),
         "java_version_major" to versionedProperty("java.version"),
@@ -141,7 +145,7 @@ tasks.named<ProcessResources>("processResources") {
 dependencies {
     minecraft("com.mojang:minecraft:$mcVersion")
 
-    implementation("net.fabricmc:fabric-loader:${property("fabricloader.version")}")
+    implementation("net.fabricmc:fabric-loader:$fabricLoaderVersion")
     implementation("net.fabricmc.fabric-api:fabric-api:${versionedProperty("fabricapi.version")}")
     implementation("net.fabricmc:fabric-language-kotlin:${property("fabriclanguagekotlin.version")}")
 

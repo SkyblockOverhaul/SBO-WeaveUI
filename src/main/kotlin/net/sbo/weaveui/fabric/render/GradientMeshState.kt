@@ -1,10 +1,5 @@
 package net.sbo.weaveui.fabric.render
 
-//#if MC >= 26.3
-//$$ import com.mojang.renderpearl.api.pipeline.RenderPipeline
-//#else
-import com.mojang.blaze3d.pipeline.RenderPipeline
-//#endif
 import com.mojang.blaze3d.vertex.VertexConsumer
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.client.gui.render.TextureSetup
@@ -73,7 +68,7 @@ class GradientMeshState(
         }
     }
 
-    override fun pipeline(): RenderPipeline = GuiPipelines.ROUNDED_RECT
+    override fun pipeline(): GuiPipelineRef = GuiPipelines.ROUNDED_RECT
     override fun textureSetup(): TextureSetup = TextureSetup.noTexture()
     override fun scissorArea(): ScreenRectangle? = scissor
     override fun bounds(): ScreenRectangle? = bounds

@@ -1,9 +1,8 @@
 package net.sbo.weaveui.fabric.font
 
 import com.mojang.blaze3d.platform.NativeImage
-import net.minecraft.client.Minecraft
-import net.minecraft.client.renderer.texture.DynamicTexture
 import net.minecraft.resources.Identifier
+import net.sbo.weaveui.fabric.image.DynamicImageTexture
 
 /**
  * Packs rendered glyphs into 1024×1024 textures (shelf packing). Glyph pixels are white with the coverage as alpha,
@@ -13,7 +12,7 @@ object GlyphAtlas {
     const val SIZE = 1024
     private const val PAD = 1
 
-    class Page(val id: Identifier, val texture: DynamicTexture, val image: NativeImage) {
+    class Page(val id: Identifier, val texture: DynamicImageTexture, val image: NativeImage) {
         var shelfY = 0
         var shelfH = 0
         var cursorX = 0
@@ -70,8 +69,7 @@ object GlyphAtlas {
     private fun newPage(): Page {
         val image = NativeImage(SIZE, SIZE, true)
         val id = Identifier.fromNamespaceAndPath("weaveui", "font_atlas/${pages.size}")
-        val texture = DynamicTexture({ "WeaveUI glyph atlas $id" }, image)
-        Minecraft.getInstance().textureManager.register(id, texture)
+        val texture = DynamicImageTexture.register(id, "WeaveUI glyph atlas $id", image, keepImage = true)
         return Page(id, texture, image).also { pages += it }
     }
 
@@ -85,7 +83,7 @@ object GlyphAtlas {
 
     /** Frees all glyph textures (e.g. when fonts are reloaded). */
     fun clear() {
-        pages.forEach { Minecraft.getInstance().textureManager.release(it.id) }
+        pages.forEach { DynamicImageTexture.release(it.id) }
         pages.clear()
         glyphs.clear()
         generation++

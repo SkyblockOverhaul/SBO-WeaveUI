@@ -18,8 +18,12 @@ import org.lwjgl.glfw.GLFW
 class KeysTest {
     private val shift = Modifiers(shift = true)
 
-    //#if MC >= 26.3
+    //#if MC >= 26.4
+    //$$ private fun key(scancode: Int, keycode: Int = 0) = KeyEvent(scancode, keycode, 0, false)
+    //#elseif MC >= 26.3
     //$$ private fun key(scancode: Int, keycode: Int = 0) = KeyEvent(scancode, keycode, 0)
+    //#endif
+    //#if MC >= 26.3
     //$$
     //$$ @Test
     //$$ fun namedKeysUseThePhysicalKey() {

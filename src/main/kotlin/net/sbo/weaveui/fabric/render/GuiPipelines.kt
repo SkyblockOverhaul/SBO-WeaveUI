@@ -1,8 +1,16 @@
 package net.sbo.weaveui.fabric.render
 
-import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.resources.Identifier
-//#if MC >= 26.3
+//#if MC >= 26.4
+//$$ import com.mojang.blaze3d.pipeline.RenderPipeline
+//$$ import com.mojang.blaze3d.vertex.VertexFormat
+//$$ import com.mojang.renderpearl.api.GpuFormat
+//$$ import com.mojang.renderpearl.api.pipeline.PrimitiveTopology
+//$$ import net.minecraft.client.gui.GuiPipeline
+//$$ import net.minecraft.client.renderer.BindGroupLayouts
+//$$ import net.minecraft.client.renderer.pipeline.RenderPipelines
+//$$ import net.minecraft.client.renderer.pipeline.variant.GuiRenderPipelineVariant
+//#elseif MC >= 26.3
 //$$ import com.mojang.renderpearl.api.GpuFormat
 //$$ import com.mojang.renderpearl.api.pipeline.PrimitiveTopology
 //$$ import com.mojang.renderpearl.api.pipeline.RenderPipeline
@@ -16,6 +24,19 @@ import net.minecraft.resources.Identifier
 import com.mojang.blaze3d.pipeline.RenderPipeline
 import com.mojang.blaze3d.vertex.VertexFormat
 import com.mojang.blaze3d.vertex.VertexFormatElement
+//#endif
+//#if MC < 26.4
+import net.minecraft.client.renderer.RenderPipelines
+//#endif
+
+/**
+ * What a GUI render state returns from `pipeline()`: the render pipeline itself up to 26.3, a `GuiPipeline` wrapping it
+ * from 26.4 on.
+ */
+//#if MC >= 26.4
+//$$ typealias GuiPipelineRef = GuiPipeline
+//#else
+typealias GuiPipelineRef = RenderPipeline
 //#endif
 
 /**
@@ -51,24 +72,53 @@ object GuiPipelines {
             .build()
         //#endif
 
-    val ROUNDED_RECT: RenderPipeline = RenderPipelines.register(
-        RenderPipeline.builder(RenderPipelines.GUI_SNIPPET)
-            .withLocation(id("pipeline/rounded_rect"))
-            .withVertexShader(id("core/rounded_rect"))
-            .withFragmentShader(id("core/rounded_rect"))
-            .quads(ROUNDED_FORMAT)
-            .build(),
-    )
+    val ROUNDED_RECT: GuiPipelineRef = pipeline("rounded_rect")
 
     /** `box-shadow`: the rounded-rect format with the shadow parameters packed in (see [ShadowState]). */
-    val BOX_SHADOW: RenderPipeline = RenderPipelines.register(
-        RenderPipeline.builder(RenderPipelines.GUI_SNIPPET)
-            .withLocation(id("pipeline/box_shadow"))
-            .withVertexShader(id("core/box_shadow"))
-            .withFragmentShader(id("core/box_shadow"))
-            .quads(ROUNDED_FORMAT)
-            .build(),
-    )
+    val BOX_SHADOW: GuiPipelineRef = pipeline("box_shadow")
+
+    /** Vanilla's untextured GUI pipeline (`fill`). */
+    val GUI: GuiPipelineRef =
+        //#if MC >= 26.4
+        //$$ GuiPipeline.DEFAULT
+        //#else
+        RenderPipelines.GUI
+        //#endif
+
+    /** Vanilla's textured GUI pipeline (`blit`). */
+    val GUI_TEXTURED: GuiPipelineRef =
+        //#if MC >= 26.4
+        //$$ GuiPipeline.TEXTURED
+        //#else
+        RenderPipelines.GUI_TEXTURED
+        //#endif
+
+    /** A pipeline that uses `weaveui:core/<name>` shaders with [ROUNDED_FORMAT] quads. */
+    private fun pipeline(name: String): GuiPipelineRef {
+        //#if MC >= 26.4
+        //$$ // 26.4 has no GUI snippet and no pipeline registry any more: this is what vanilla's GUI pipelines are built from,
+        //$$ // and pipelines that were not precompiled are compiled when they are first used.
+        //$$ val pipeline = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+        //$$     .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+        //$$     .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+        //$$     .withColorTargetState(GuiRenderPipelineVariant.DEFAULT.colorTargetState())
+        //$$     .withLocation(id("pipeline/$name"))
+        //$$     .withVertexShader(id("core/$name"))
+        //$$     .withFragmentShader(id("core/$name"))
+        //$$     .quads(ROUNDED_FORMAT)
+        //$$     .build()
+        //$$ return GuiPipeline.of { pipeline }
+        //#else
+        return RenderPipelines.register(
+            RenderPipeline.builder(RenderPipelines.GUI_SNIPPET)
+                .withLocation(id("pipeline/$name"))
+                .withVertexShader(id("core/$name"))
+                .withFragmentShader(id("core/$name"))
+                .quads(ROUNDED_FORMAT)
+                .build(),
+        )
+        //#endif
+    }
 
     private fun RenderPipeline.Builder.quads(format: VertexFormat): RenderPipeline.Builder =
         //#if MC >= 26.2

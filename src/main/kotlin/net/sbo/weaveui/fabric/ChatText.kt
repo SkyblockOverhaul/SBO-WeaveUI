@@ -31,7 +31,11 @@ internal fun installRichText() {
 }
 
 private fun NodeBuilder.segments(component: Component) {
+    //#if MC >= 26.4
+    //$$ component.visitUnbounded(
+    //#else
     component.visit(
+    //#endif
         FormattedText.StyledContentConsumer<Unit> { style, s ->
             if (s.isNotEmpty()) segment(style, s)
             Optional.empty()

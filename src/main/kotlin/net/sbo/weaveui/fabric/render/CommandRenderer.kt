@@ -6,11 +6,17 @@ import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.components.PlayerFaceExtractor
 import net.minecraft.client.gui.navigation.ScreenRectangle
+//#if MC >= 26.4
+//$$ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState
+//$$ import net.minecraft.world.entity.Pose
+//$$ import org.joml.Quaternionf
+//$$ import org.joml.Vector3f
+//#else
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
+//#endif
 import net.minecraft.client.player.AbstractClientPlayer
 import net.minecraft.client.gui.render.TextureSetup
 import net.minecraft.client.renderer.PlayerSkinRenderCache
-import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.client.renderer.state.gui.ColoredRectangleRenderState
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState
 import net.minecraft.client.renderer.state.gui.GuiTextRenderState
@@ -199,7 +205,7 @@ object CommandRenderer {
         fun fill(fx0: Int, fy0: Int, fx1: Int, fy1: Int, color: Int) = add(
             ctx,
             ColoredRectangleRenderState(
-                RenderPipelines.GUI, TextureSetup.noTexture(), pose,
+                GuiPipelines.GUI, TextureSetup.noTexture(), pose,
                 maxOf(fx0, fx1), maxOf(fy0, fy1), minOf(fx0, fx1), minOf(fy0, fy1), color, color, scissor,
             ),
         )
@@ -572,7 +578,7 @@ object CommandRenderer {
         pose.translate(dx, dy)
         pose.scale(dw / regionW, dh / regionH)
         val color = Colors.withOpacity(Colors.WHITE, img.alpha)
-        ctx.blit(RenderPipelines.GUI_TEXTURED, tex.id, 0, 0, u, v, regionW, regionH, regionW, regionH, tex.width, tex.height, color)
+        ctx.blit(GuiPipelines.GUI_TEXTURED, tex.id, 0, 0, u, v, regionW, regionH, regionW, regionH, tex.width, tex.height, color)
         pose.popMatrix()
         vanillaDrew()
     }
@@ -742,7 +748,46 @@ object CommandRenderer {
         pose.transformPosition(lookAt)
         pose.pushMatrix()
         pose.identity()
+        //#if MC >= 26.4
+        //$$ extractEntityLookingAt(ctx, x1, y1, x2, y2, size.toFloat(), 0.0625f, lookAt.x, lookAt.y, entity)
+        //#else
         InventoryScreen.extractEntityInInventoryFollowsMouse(ctx, x1, y1, x2, y2, size, 0.0625f, lookAt.x, lookAt.y, entity)
+        //#endif
         pose.popMatrix()
     }
+
+    //#if MC >= 26.4
+    //$$ /**
+    //$$  * 26.4's `EntityPortraitWidget.extractEntityInInventoryFollowsMouse` always looks at the real mouse; this is the same
+    //$$  * code with the point to look at passed in.
+    //$$  */
+    //$$ private fun extractEntityLookingAt(
+    //$$     ctx: GuiGraphicsExtractor, x1: Int, y1: Int, x2: Int, y2: Int, scale: Float, yOffset: Float,
+    //$$     lookX: Float, lookY: Float, entity: LivingEntity,
+    //$$ ) {
+    //$$     val state = Minecraft.getInstance().entityRenderDispatcher.getRenderer(entity).createRenderState(entity, 1f)
+    //$$     state.shadowPieces.clear()
+    //$$     state.outlineColor = 0
+    //$$     if (state is LivingEntityRenderState) {
+    //$$         state.boundingBoxWidth /= state.scale
+    //$$         state.boundingBoxHeight /= state.scale
+    //$$         state.eyeHeight /= state.scale
+    //$$         state.scale = 1f
+    //$$     }
+    //$$     val pivotY = state.boundingBoxHeight / 2f + yOffset
+    //$$     val eyeX = (x1 + x2) / 2f
+    //$$     val eyeY = (y1 + y2) / 2f + (pivotY - state.eyeHeight) * scale
+    //$$     val yaw = kotlin.math.atan((eyeX - lookX) * 0.025f)
+    //$$     val pitch = kotlin.math.atan((eyeY - lookY) * 0.025f)
+    //$$     val rotation = Quaternionf().rotateZ(Math.PI.toFloat())
+    //$$     val cameraOrientation = Quaternionf().rotateX(pitch * 20f * (Math.PI.toFloat() / 180f))
+    //$$     rotation.mul(cameraOrientation)
+    //$$     if (state is LivingEntityRenderState) {
+    //$$         state.bodyRot = 180f + yaw * 20f
+    //$$         state.yRot = yaw * 20f
+    //$$         state.xRot = if (state.pose != Pose.FALL_FLYING) -pitch * 20f else 0f
+    //$$     }
+    //$$     ctx.entity(state, scale, Vector3f(0f, pivotY, 0f), rotation, cameraOrientation, x1, y1, x2, y2)
+    //$$ }
+    //#endif
 }

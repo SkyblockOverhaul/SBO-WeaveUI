@@ -1,17 +1,14 @@
 package net.sbo.weaveui.fabric.render
 
 //#if MC >= 26.3
-//$$ import com.mojang.renderpearl.api.pipeline.RenderPipeline
 //$$ import com.mojang.renderpearl.api.textures.FilterMode
 //#else
-import com.mojang.blaze3d.pipeline.RenderPipeline
 import com.mojang.blaze3d.textures.FilterMode
 //#endif
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.VertexConsumer
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.client.gui.render.TextureSetup
-import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState
 import net.sbo.weaveui.fabric.font.GlyphAtlas
 import org.joml.Matrix3x2f
@@ -46,7 +43,7 @@ class TextRunState(
         }
     }
 
-    override fun pipeline(): RenderPipeline = RenderPipelines.GUI_TEXTURED
+    override fun pipeline(): GuiPipelineRef = GuiPipelines.GUI_TEXTURED
     override fun textureSetup(): TextureSetup =
         TextureSetup.singleTexture(
             page.texture.textureView,

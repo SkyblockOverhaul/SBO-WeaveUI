@@ -181,9 +181,15 @@ open class WeaveUIScreen(
     /** Handles a chat [ClickEvent] (from [text]) like vanilla screens: links ask for confirmation, commands run … */
     internal fun handleClickEvent(event: ClickEvent) = defaultHandleGameClickEvent(event, minecraft, this)
 
+    //#if MC >= 26.4
+    //$$ override fun extractBackground(ctx: GuiGraphicsExtractor) {
+    //$$     if (vanillaBackground) super.extractBackground(ctx)
+    //$$ }
+    //#else
     override fun extractBackground(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
         if (vanillaBackground) super.extractBackground(ctx, mouseX, mouseY, delta)
     }
+    //#endif
 
     /** Skipped when the document turns the blur off (`useBackgroundBlur(false)`); the dark overlay is drawn anyway. */
     override fun extractBlurredBackground(ctx: GuiGraphicsExtractor) {
@@ -217,7 +223,14 @@ open class WeaveUIScreen(
     private fun docX(x: Double) = (x / factor()).toFloat()
     private fun docY(y: Double) = (y / factor()).toFloat()
 
+    //#if MC >= 26.4
+    //$$ override fun extractRenderState(ctx: GuiGraphicsExtractor) {
+    //$$     // 26.4 no longer passes the mouse position in; the extractor carries it.
+    //$$     val mouseX = ctx.mouseX()
+    //$$     val mouseY = ctx.mouseY()
+    //#else
     override fun extractRenderState(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
+    //#endif
         val s = scale()
         root.document.resolution = s
         if (mounted && Translator.current() !== translator) renderContent()

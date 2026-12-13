@@ -1,6 +1,6 @@
 # WeaveUI — Reference for AI models (and humans in a hurry)
 
-WeaveUI builds Minecraft (Fabric, MC 26.1.x / 26.2 / 26.3) screens the way you build web UIs:
+WeaveUI builds Minecraft (Fabric, MC 26.1.x / 26.2 / 26.3 / 26.4) screens the way you build web UIs:
 **React-style function components in a Kotlin DSL + real CSS files**. If you know React and CSS, write what you
 would write there; this page lists the exact API and **every place where WeaveUI differs from the web**.
 

@@ -47,7 +47,8 @@ rootProject.buildFileName = "root.gradle.kts"
 listOf(
     "26.1.2-fabric",
     "26.2-fabric",
-    "26.3-fabric"
+    "26.3-fabric",
+    "26.4-fabric"
 ).forEach { version ->
     include(":$version")
     project(":$version").apply {

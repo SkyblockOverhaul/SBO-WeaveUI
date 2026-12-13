@@ -6,7 +6,6 @@ import com.github.weisj.jsvg.parser.SVGLoader
 import com.github.weisj.jsvg.view.ViewBox
 import com.mojang.blaze3d.platform.NativeImage
 import net.minecraft.client.Minecraft
-import net.minecraft.client.renderer.texture.DynamicTexture
 import net.minecraft.resources.Identifier
 import net.sbo.weaveui.core.Log
 import net.sbo.weaveui.core.dom.ReplacedContent
@@ -77,14 +76,14 @@ object Images {
             val native = f.images[i] ?: return null
             f.images[i] = null // the texture owns the pixels from now on
             val id = Identifier.fromNamespaceAndPath("weaveui", "dynamic/gif_${serial}_$i")
-            Minecraft.getInstance().textureManager.register(id, DynamicTexture({ "WeaveUI GIF $id" }, native))
+            DynamicImageTexture.register(id, "WeaveUI GIF $id", native)
             return Texture(id, f.width, f.height).also { textures[i] = it }
         }
 
         /** Releases the uploaded textures and frees frames that were never shown (also if decoding finishes later). */
         internal fun dispose() {
             disposed = true
-            textures.forEach { it?.let { t -> Minecraft.getInstance().textureManager.release(t.id) } }
+            textures.forEach { it?.let { t -> DynamicImageTexture.release(t.id) } }
             textures = emptyArray()
             pending.thenAccept { f -> f.images.forEachIndexed { i, img -> img?.close(); f.images[i] = null } }
         }
@@ -237,7 +236,7 @@ object Images {
         // Keep the cache bounded; release the oldest textures.
         while (svgTextures.size > 128) {
             val oldest = svgTextures.keys.first()
-            svgTextures.remove(oldest)?.let { Minecraft.getInstance().textureManager.release(it.id) }
+            svgTextures.remove(oldest)?.let { DynamicImageTexture.release(it.id) }
         }
         return tex
     }
@@ -263,7 +262,7 @@ object Images {
         val native = NativeImage(w, h, false)
         for (y in 0 until h) for (x in 0 until w) native.setPixel(x, y, argb[y * w + x])
         val id = Identifier.fromNamespaceAndPath("weaveui", "dynamic/$name")
-        Minecraft.getInstance().textureManager.register(id, DynamicTexture({ "$label $id" }, native))
+        DynamicImageTexture.register(id, "$label $id", native)
         return Texture(id, w, h, pad)
     }
 
@@ -311,7 +310,7 @@ object Images {
         filteredTextures[key] = tex
         while (filteredTextures.size > 64) {
             val oldest = filteredTextures.keys.first()
-            filteredTextures.remove(oldest)?.let { Minecraft.getInstance().textureManager.release(it.id) }
+            filteredTextures.remove(oldest)?.let { DynamicImageTexture.release(it.id) }
         }
         return tex
     }
@@ -336,10 +335,10 @@ object Images {
     fun clear() {
         entries.values.forEach { e -> e?.gif?.dispose() }
         entries.clear()
-        svgTextures.values.forEach { Minecraft.getInstance().textureManager.release(it.id) }
+        svgTextures.values.forEach { DynamicImageTexture.release(it.id) }
         svgTextures.clear()
         coloredSvgs.clear()
-        filteredTextures.values.forEach { Minecraft.getInstance().textureManager.release(it.id) }
+        filteredTextures.values.forEach { DynamicImageTexture.release(it.id) }
         filteredTextures.clear()
         pngPixels.clear()
     }
