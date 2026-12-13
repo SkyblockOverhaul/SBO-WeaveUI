@@ -41,7 +41,7 @@ pluginManagement {
     }
 }
 
-rootProject.name = "guilib"
+rootProject.name = "weaveui"
 rootProject.buildFileName = "root.gradle.kts"
 
 listOf(

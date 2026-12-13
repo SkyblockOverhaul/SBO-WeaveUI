@@ -1,0 +1,752 @@
+/*
+ * WeaveUI user-agent stylesheet: default styles for every element, like a browser's built-in stylesheet.
+ * Author stylesheets override these (they have a lower cascade priority than any mod stylesheet).
+ */
+
+/*
+ * Theme: every color in this file comes from one of these variables. Override them on :root (= body) to restyle all
+ * built-in controls at once, or on any element to restyle just that subtree.
+ */
+body {
+    /* text */
+    --weaveui-text: #f2f3f5;                         /* default text, buttons, inputs */
+    --weaveui-text-strong: #ffffff;                  /* selected tabs, segments, chips */
+    --weaveui-text-secondary: #dbdee1;               /* toast messages */
+    --weaveui-text-muted: #b5bac1;                   /* inactive tabs/segments/chips, slider value, select arrow */
+    --weaveui-text-subtle: #80848e;                  /* placeholders, menu shortcuts/headers, empty hints */
+    --weaveui-link: #6cb6ff;
+    /* accent */
+    --weaveui-accent: #5b8def;                       /* sliders, switches, tabs, focus borders, selected states */
+    --weaveui-accent-soft: rgba(91, 141, 239, 0.25); /* selected chip background */
+    --weaveui-on-accent: #ffffff;                    /* text and check marks on an accent background */
+    --weaveui-on-accent-muted: #e3e5e8;              /* menu shortcut of the highlighted item */
+    --weaveui-selection: rgba(91, 141, 239, 0.45);   /* text selection in inputs */
+    /* surfaces */
+    --weaveui-surface: #2b2d31;                      /* select menu, modal, color picker, number input buttons */
+    --weaveui-surface-2: #1e1f22;                    /* inputs, select, radio, segmented, chips */
+    --weaveui-surface-3: #111214;                    /* tooltips, toasts, menus */
+    --weaveui-highlight: #3f4248;                    /* highlighted select option */
+    --weaveui-tint: rgba(255, 255, 255, 0.06);       /* hover/focus tint on tabs, segments, details */
+    --weaveui-tint-strong: rgba(255, 255, 255, 0.08);/* focused segment */
+    --weaveui-shade: rgba(0, 0, 0, 0.15);            /* details background */
+    --weaveui-backdrop: rgba(0, 0, 0, 0.55);         /* modal backdrop */
+    /* borders */
+    --weaveui-border: #4e5058;                       /* inputs, select, menus, modal, chips, radio */
+    --weaveui-border-hover: #6d6f78;                 /* hovered input, select, number input */
+    --weaveui-border-strong: #80848e;                /* hovered switch, radio, chip */
+    --weaveui-border-subtle: #3f4147;                /* tooltips, toasts, menus, tab underline, details, separators */
+    --weaveui-divider: rgba(255, 255, 255, 0.15);    /* hr */
+    --weaveui-focus: #ffffff;                        /* focus border of switch, radio, chip, slider */
+    /* buttons */
+    --weaveui-button: #3c3f45;
+    --weaveui-button-hover: #4a4e55;
+    --weaveui-button-active: #2f3236;
+    --weaveui-button-border: #55595f;
+    /* switch / slider / radio */
+    --weaveui-track: #4e5058;
+    --weaveui-track-border: #5d6068;
+    --weaveui-thumb: #ffffff;                        /* switch/slider thumb, checked radio dot */
+    /* status */
+    --weaveui-success: #3ba55d;
+    --weaveui-warning: #faa61a;
+    --weaveui-danger: #ed4245;                       /* error toast, highlighted danger menu item */
+    --weaveui-danger-text: #f47b7d;                  /* danger menu item */
+    /* misc */
+    --weaveui-scrollbar-thumb: #ffffff80;
+    --weaveui-scrollbar-track: #00000020;
+    --weaveui-picker-handle: #ffffff;                /* color picker handles */
+    --weaveui-swatch-border: #ffffff55;              /* color input swatch */
+
+    display: block;
+    font-family: inter, minecraft;
+    font-size: 8px;
+    color: var(--weaveui-text);
+    scrollbar-color: var(--weaveui-scrollbar-thumb) var(--weaveui-scrollbar-track);
+}
+
+div, p, section, header, footer, nav, main, aside, article,
+ul, ol, li, h1, h2, h3, h4, pre, hr, scroll, form {
+    display: block;
+}
+
+span, a, strong, b, em, i, small, sub, sup, code, label {
+    display: inline;
+}
+
+/* Tables (like a browser's, at WeaveUI's half-size px: 1px spacing and cell padding). */
+table { display: table; border-spacing: 1px; }
+caption { display: table-caption; text-align: center; }
+colgroup { display: table-column-group; }
+col { display: table-column; }
+thead { display: table-header-group; vertical-align: middle; }
+tbody { display: table-row-group; vertical-align: middle; }
+tfoot { display: table-footer-group; vertical-align: middle; }
+tr { display: table-row; vertical-align: inherit; }
+table > tr { vertical-align: middle; } /* browsers wrap these in a tbody */
+td, th { display: table-cell; vertical-align: inherit; padding: 1px; }
+th { font-weight: bold; text-align: center; }
+
+p { margin: 0 0 0.5em 0; }
+h1 { font-size: 2em; font-weight: bold; margin: 0 0 0.3em 0; }
+h2 { font-size: 1.5em; font-weight: bold; margin: 0 0 0.3em 0; }
+h3 { font-size: 1.25em; font-weight: bold; margin: 0 0 0.25em 0; }
+h4 { font-size: 1em; font-weight: bold; margin: 0 0 0.25em 0; }
+
+strong, b { font-weight: bold; }
+em, i { font-style: italic; }
+small { font-size: 0.85em; }
+sub { vertical-align: sub; font-size: 0.75em; }
+sup { vertical-align: super; font-size: 0.75em; }
+code, pre { font-family: minecraft; }
+pre { white-space: pre; }
+
+a { color: var(--weaveui-link); cursor: pointer; }
+.weaveui-text-link { cursor: pointer; }
+a:hover { text-decoration: underline; }
+
+hr {
+    height: 0;
+    margin: 4px 0;
+    border-top: 1px solid var(--weaveui-divider);
+}
+
+scroll { overflow: auto; }
+/* Opt-in: the scrollbar fades out 600 ms after scrolling stops and comes back while scrolling or hovering.
+   Colors come from --weaveui-scrollbar-thumb / --weaveui-scrollbar-track (a scrollbar-color of your own would win
+   over these rules and keep the scrollbar visible). */
+.weaveui-autohide { scrollbar-color: transparent transparent; transition: scrollbar-color 300ms ease 600ms; }
+.weaveui-autohide:scrolling, .weaveui-autohide:hover {
+    scrollbar-color: var(--weaveui-scrollbar-thumb) var(--weaveui-scrollbar-track);
+    transition: scrollbar-color 120ms;
+}
+
+button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 3px 8px;
+    background-color: var(--weaveui-button);
+    border: 1px solid var(--weaveui-button-border);
+    border-radius: 3px;
+    color: var(--weaveui-text);
+    cursor: pointer;
+    white-space: nowrap;
+    user-select: none;
+}
+button:hover { background-color: var(--weaveui-button-hover); }
+button:active { background-color: var(--weaveui-button-active); }
+button:focus { border-color: var(--weaveui-accent); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+item { width: 16px; height: 16px; }
+player-head { width: 16px; height: 16px; }
+
+/* ---- overlay layer (portals: menus, tooltips, modals) ---- */
+#weaveui-overlay {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2147483647;
+    pointer-events: none;
+}
+.weaveui-portal {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+.weaveui-portal > * { pointer-events: auto; }
+
+/* ---- input ---- */
+input {
+    display: inline-block;
+    position: relative;
+    min-width: 80px;
+    padding: 3px 4px;
+    background-color: var(--weaveui-surface-2);
+    border: 1px solid var(--weaveui-border);
+    border-radius: 3px;
+    color: var(--weaveui-text);
+    cursor: text;
+    overflow: hidden;
+    white-space: pre;
+}
+input:hover { border-color: var(--weaveui-border-hover); }
+input:focus { border-color: var(--weaveui-accent); }
+input:disabled { opacity: 0.5; cursor: not-allowed; }
+/* ---- textarea ---- */
+textarea {
+    display: block;
+    position: relative;
+    min-width: 80px;
+    padding: 3px 4px;
+    background-color: var(--weaveui-surface-2);
+    border: 1px solid var(--weaveui-border);
+    border-radius: 3px;
+    color: var(--weaveui-text);
+    cursor: text;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+textarea:hover { border-color: var(--weaveui-border-hover); }
+textarea:focus { border-color: var(--weaveui-accent); }
+textarea:disabled { opacity: 0.5; cursor: not-allowed; }
+.weaveui-textarea-line { white-space: pre; }
+.weaveui-placeholder { color: var(--weaveui-text-subtle); }
+.weaveui-caret { position: absolute; width: 1px; background-color: currentColor; visibility: hidden; }
+.weaveui-selection { position: absolute; display: none; background-color: var(--weaveui-selection); }
+
+/* ---- checkbox ---- */
+input[type=checkbox] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    width: 10px;
+    height: 10px;
+    padding: 0;
+    border-radius: 2px;
+    cursor: pointer;
+    overflow: visible;
+    white-space: normal;
+}
+input[type=checkbox]:checked { background-color: var(--weaveui-control-accent, var(--weaveui-accent)); border-color: var(--weaveui-control-accent, var(--weaveui-accent)); }
+.weaveui-check { font-size: 8px; line-height: 1; font-weight: bold; color: var(--weaveui-on-accent); visibility: hidden; }
+input:checked > .weaveui-check { visibility: visible; }
+.weaveui-checkbox { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+
+/* ---- switch ---- */
+.weaveui-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    user-select: none;
+}
+.weaveui-switch-track {
+    display: block;
+    position: relative;
+    flex-shrink: 0;
+    width: 20px;
+    height: 11px;
+    background-color: var(--weaveui-track);
+    border: 1px solid var(--weaveui-track-border);
+    border-radius: 6px;
+    transition: background-color 150ms ease, border-color 150ms ease;
+}
+.weaveui-switch-thumb {
+    display: block;
+    position: absolute;
+    left: 1px;
+    top: 1px;
+    width: 7px;
+    height: 7px;
+    background-color: var(--weaveui-thumb);
+    border-radius: 50%;
+    transition: transform 150ms ease-out;
+}
+.weaveui-switch:hover .weaveui-switch-track { border-color: var(--weaveui-border-strong); }
+.weaveui-switch.checked .weaveui-switch-track { background-color: var(--weaveui-control-accent, var(--weaveui-accent)); border-color: var(--weaveui-control-accent, var(--weaveui-accent)); }
+.weaveui-switch.checked .weaveui-switch-thumb { transform: translateX(9px); }
+.weaveui-switch:focus .weaveui-switch-track { border-color: var(--weaveui-focus); }
+.weaveui-switch:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ---- slider ---- */
+.weaveui-slider {
+    display: inline-block;
+    position: relative;
+    flex-shrink: 0;
+    width: 100px;
+    height: 10px;
+    cursor: pointer;
+    user-select: none;
+}
+.weaveui-slider-track {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 3px;
+    height: 4px;
+    background-color: var(--weaveui-track);
+    border-radius: 2px;
+}
+/* The thumb's center travels along the rail, inset by half the thumb width so the thumb stays inside. */
+.weaveui-slider-rail { position: absolute; left: 5px; right: 5px; top: 0; bottom: 0; pointer-events: none; }
+.weaveui-slider-fill {
+    position: absolute;
+    left: -5px;
+    top: 3px;
+    height: 4px;
+    background-color: var(--weaveui-control-accent, var(--weaveui-accent));
+    border-radius: 2px;
+}
+.weaveui-slider-thumb {
+    position: absolute;
+    top: 0;
+    width: 10px;
+    height: 10px;
+    margin-left: -5px;
+    background-color: var(--weaveui-thumb);
+    border: 2px solid var(--weaveui-control-accent, var(--weaveui-accent));
+    border-radius: 50%;
+    transition: transform 100ms ease-out;
+}
+.weaveui-slider:hover .weaveui-slider-thumb, .weaveui-slider.dragging .weaveui-slider-thumb { transform: scale(1.2); }
+.weaveui-slider:focus .weaveui-slider-thumb { border-color: var(--weaveui-focus); background-color: var(--weaveui-control-accent, var(--weaveui-accent)); }
+.weaveui-slider:disabled { opacity: 0.5; cursor: not-allowed; }
+.weaveui-slider:disabled .weaveui-slider-thumb { transform: none; }
+.weaveui-slider-field { display: inline-flex; align-items: center; gap: 6px; }
+.weaveui-slider-value { min-width: 18px; color: var(--weaveui-text-muted); white-space: nowrap; }
+.weaveui-slider-field.disabled .weaveui-slider-value { opacity: 0.5; }
+
+/* ---- select ---- */
+select {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 70px;
+    padding: 3px 5px;
+    background-color: var(--weaveui-surface-2);
+    border: 1px solid var(--weaveui-border);
+    border-radius: 3px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+select:hover { border-color: var(--weaveui-border-hover); }
+select:focus, select[open] { border-color: var(--weaveui-accent); }
+select:disabled { opacity: 0.5; cursor: not-allowed; }
+.weaveui-select-arrow { color: var(--weaveui-text-muted); }
+.weaveui-select-menu {
+    padding: 2px;
+    background-color: var(--weaveui-surface);
+    border: 1px solid var(--weaveui-border);
+    border-radius: 3px;
+    max-height: 50vh;
+    overflow: auto;
+}
+.weaveui-option { padding: 3px 6px; border-radius: 2px; cursor: pointer; white-space: nowrap; }
+.weaveui-option.highlighted { background-color: var(--weaveui-highlight); }
+.weaveui-option.selected { color: var(--weaveui-accent); font-weight: 600; }
+.weaveui-option.disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ---- tooltip ---- */
+.weaveui-tooltip-anchor { display: inline-block; }
+.weaveui-tooltip {
+    max-width: 200px;
+    padding: 3px 6px;
+    background-color: var(--weaveui-surface-3);
+    border: 1px solid var(--weaveui-border-subtle);
+    border-radius: 3px;
+    color: var(--weaveui-text);
+    font-size: 7px;
+    pointer-events: none;
+}
+
+/* ---- modal ---- */
+.weaveui-modal-backdrop {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--weaveui-backdrop);
+}
+.weaveui-modal {
+    min-width: 140px;
+    max-width: 80vw;
+    max-height: 80vh;
+    overflow: auto;
+    padding: 10px;
+    background-color: var(--weaveui-surface);
+    border: 1px solid var(--weaveui-border);
+    border-radius: 6px;
+}
+
+/* ---- color picker ---- */
+.weaveui-color-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 130px;
+    padding: 6px;
+    background-color: var(--weaveui-surface);
+    border: 1px solid var(--weaveui-border);
+    border-radius: 4px;
+}
+.weaveui-cp-sv { position: relative; height: 80px; border-radius: 3px; cursor: crosshair; }
+.weaveui-cp-hue, .weaveui-cp-alpha { position: relative; height: 8px; border-radius: 4px; cursor: pointer; }
+.weaveui-cp-alpha { background-color: var(--weaveui-surface-2); }
+.weaveui-cp-handle {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    margin-left: -4px;
+    margin-top: -4px;
+    border: 1px solid var(--weaveui-picker-handle);
+    border-radius: 50%;
+    pointer-events: none;
+}
+.weaveui-cp-thumb {
+    position: absolute;
+    top: -1px;
+    width: 6px;
+    height: 10px;
+    margin-left: -3px;
+    border: 1px solid var(--weaveui-picker-handle);
+    border-radius: 2px;
+    pointer-events: none;
+}
+.weaveui-cp-row { display: flex; align-items: center; gap: 5px; }
+.weaveui-cp-preview { width: 16px; height: 16px; border: 1px solid var(--weaveui-border); border-radius: 3px; flex-shrink: 0; }
+.weaveui-cp-hex { flex-grow: 1; min-width: 0; font-family: minecraft; }
+
+.weaveui-color-input { gap: 5px; padding: 2px 6px 2px 3px; }
+.weaveui-color-swatch { display: inline-block; width: 12px; height: 12px; border: 1px solid var(--weaveui-swatch-border); border-radius: 2px; }
+.weaveui-color-hex { font-family: minecraft; }
+.weaveui-color-popover { pointer-events: auto; }
+
+/* ---- sortable list ---- */
+.weaveui-sortable { display: flex; flex-direction: column; }
+.weaveui-sortable.horizontal { flex-direction: row; }
+.weaveui-sortable-item { cursor: grab; }
+.weaveui-sortable.sorting .weaveui-sortable-item { transition: transform 120ms ease-out; }
+.weaveui-sortable.sorting .weaveui-sortable-item.dragging { transition: none; position: relative; z-index: 10; }
+.weaveui-sortable.handle .weaveui-sortable-item { cursor: default; }
+.weaveui-sortable-item:focus-visible { box-shadow: 0 0 0 1px var(--weaveui-accent); border-radius: 2px; }
+.weaveui-sortable-item.dragging.away { visibility: hidden; }
+.weaveui-sortable-item.leaving { pointer-events: none; cursor: default; }
+.weaveui-sortable-ghost { opacity: 0.9; cursor: grabbing; }
+.weaveui-drag-handle { cursor: grab; }
+.weaveui-sortable-item:active, .weaveui-drag-handle:active { cursor: grabbing; }
+.weaveui-sortable.sorting .weaveui-sortable-item.dragging, .weaveui-sortable.sorting .dragging .weaveui-drag-handle { cursor: grabbing; }
+
+/* ---- radio group ---- */
+.weaveui-radio-group { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.weaveui-radio-group.vertical { flex-direction: column; }
+.weaveui-radio { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; user-select: none; }
+.weaveui-radio-dot {
+    display: block;
+    flex-shrink: 0;
+    width: 10px;
+    height: 10px;
+    background-color: var(--weaveui-surface-2);
+    border: 1px solid var(--weaveui-border);
+    border-radius: 50%;
+    transition: border-color 120ms ease, border-width 120ms ease;
+}
+.weaveui-radio:hover .weaveui-radio-dot { border-color: var(--weaveui-border-strong); }
+.weaveui-radio.checked .weaveui-radio-dot { border: 3px solid var(--weaveui-control-accent, var(--weaveui-accent)); background-color: var(--weaveui-thumb); }
+.weaveui-radio:focus .weaveui-radio-dot { border-color: var(--weaveui-focus); }
+.weaveui-radio.checked:focus .weaveui-radio-dot { border-color: var(--weaveui-control-accent, var(--weaveui-accent)); background-color: var(--weaveui-thumb); }
+.weaveui-radio.disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ---- segmented buttons ---- */
+.weaveui-segmented {
+    display: inline-flex;
+    position: relative;
+    padding: 2px;
+    gap: 2px;
+    background-color: var(--weaveui-surface-2);
+    border: 1px solid var(--weaveui-border);
+    border-radius: 4px;
+    user-select: none;
+}
+.weaveui-segmented.vertical { flex-direction: column; }
+.weaveui-segment-indicator {
+    position: absolute;
+    background-color: var(--weaveui-control-accent, var(--weaveui-accent));
+    border-radius: 3px;
+    transition: left 160ms ease-out, top 160ms ease-out, width 160ms ease-out, height 160ms ease-out;
+}
+.weaveui-segment {
+    position: relative;
+    padding: 2px 8px;
+    border-radius: 3px;
+    color: var(--weaveui-text-muted);
+    cursor: pointer;
+    white-space: nowrap;
+    text-align: center;
+    transition: color 120ms ease;
+}
+.weaveui-segment:hover { color: var(--weaveui-text); background-color: var(--weaveui-tint); }
+.weaveui-segment.selected { color: var(--weaveui-text-strong); background-color: transparent; }
+.weaveui-segment:focus { background-color: var(--weaveui-tint-strong); }
+.weaveui-segment.selected:focus { background-color: transparent; }
+.weaveui-segment.disabled { opacity: 0.4; cursor: not-allowed; }
+.weaveui-segmented.disabled { opacity: 0.5; }
+
+/* ---- chips ---- */
+.weaveui-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.weaveui-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 7px;
+    background-color: var(--weaveui-surface-2);
+    border: 1px solid var(--weaveui-border);
+    border-radius: 8px;
+    color: var(--weaveui-text-muted);
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.weaveui-chip:hover { border-color: var(--weaveui-border-strong); color: var(--weaveui-text); }
+.weaveui-chip:focus { border-color: var(--weaveui-focus); }
+.weaveui-chip.selected { background-color: var(--weaveui-control-accent-soft, var(--weaveui-accent-soft)); border-color: var(--weaveui-control-accent, var(--weaveui-accent)); color: var(--weaveui-text-strong); }
+.weaveui-chip-check { display: none; font-weight: bold; color: var(--weaveui-control-accent, var(--weaveui-accent)); }
+.weaveui-chip.selected .weaveui-chip-check { display: inline; }
+.weaveui-chip.disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ---- tabs ---- */
+.weaveui-tabs { display: flex; flex-direction: column; }
+.weaveui-tab-list { display: flex; position: relative; overflow-x: auto; overflow-y: hidden; user-select: none; }
+.weaveui-tabs.underline > .weaveui-tab-list { border-bottom: 1px solid var(--weaveui-border-subtle); }
+.weaveui-tab {
+    position: relative;
+    padding: 4px 8px;
+    color: var(--weaveui-text-muted);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 120ms ease;
+}
+.weaveui-tab:hover { color: var(--weaveui-text); }
+.weaveui-tab.active { color: var(--weaveui-text-strong); }
+.weaveui-tab:focus { background-color: var(--weaveui-tint); }
+.weaveui-tab.disabled { opacity: 0.4; cursor: not-allowed; }
+.weaveui-tab-indicator {
+    position: absolute;
+    background-color: var(--weaveui-control-accent, var(--weaveui-accent));
+    transition: left 180ms ease-out, top 180ms ease-out, width 180ms ease-out, height 180ms ease-out;
+}
+.weaveui-tabs.underline .weaveui-tab-indicator { bottom: 0; height: 2px; border-radius: 1px; }
+.weaveui-tabs.pills > .weaveui-tab-list { gap: 2px; }
+.weaveui-tabs.pills .weaveui-tab { padding: 2px 8px; border-radius: 8px; }
+.weaveui-tabs.pills .weaveui-tab-indicator { border-radius: 8px; }
+.weaveui-tab-panel { padding-top: 6px; }
+
+/* ---- collapse / details (accordion) ---- */
+.weaveui-collapse { overflow: hidden; }
+/* A flex column doesn't let the children's margins escape, so its height is the full content height. */
+.weaveui-collapse-inner { display: flex; flex-direction: column; }
+.weaveui-details { border: 1px solid var(--weaveui-border-subtle); border-radius: 4px; background-color: var(--weaveui-shade); }
+.weaveui-details + .weaveui-details { margin-top: 3px; }
+.weaveui-details-summary {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 6px;
+    border-radius: 3px;
+    cursor: pointer;
+    user-select: none;
+}
+.weaveui-details-summary:hover { background-color: var(--weaveui-tint); }
+.weaveui-details-summary:focus { background-color: var(--weaveui-tint); }
+.weaveui-details-title { flex-grow: 1; min-width: 0; }
+/* A chevron drawn from two borders of a small rotated square: points right, turns down when open. */
+.weaveui-details-chevron {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 4px;
+    height: 4px;
+    margin: 0 2px 0 1px;
+    border-right: 1px solid var(--weaveui-text-muted);
+    border-bottom: 1px solid var(--weaveui-text-muted);
+    transform: rotate(-45deg);
+    transition: transform 200ms ease;
+}
+.weaveui-details.open .weaveui-details-chevron { transform: rotate(45deg); }
+.weaveui-details-content { padding: 2px 8px 6px 8px; }
+.weaveui-details.disabled { opacity: 0.5; }
+.weaveui-details.disabled .weaveui-details-summary { cursor: not-allowed; }
+
+/* ---- toasts ---- */
+.weaveui-toasts {
+    position: fixed;
+    right: 8px;
+    bottom: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    pointer-events: none;
+}
+.weaveui-toast {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 110px;
+    max-width: 200px;
+    padding: 5px 7px;
+    background-color: var(--weaveui-surface-3);
+    border: 1px solid var(--weaveui-border-subtle);
+    border-radius: 4px;
+    pointer-events: auto;
+    cursor: pointer;
+    animation: weaveui-toast-in 180ms ease-out;
+}
+.weaveui-toast { align-items: stretch; }
+.weaveui-toast-accent { flex-shrink: 0; width: 3px; margin-right: -2px; border-radius: 2px; background-color: var(--weaveui-accent); }
+.weaveui-toast.success .weaveui-toast-accent { background-color: var(--weaveui-success); }
+.weaveui-toast.warning .weaveui-toast-accent { background-color: var(--weaveui-warning); }
+.weaveui-toast.error .weaveui-toast-accent { background-color: var(--weaveui-danger); }
+.weaveui-toast.leaving { animation: weaveui-toast-out 180ms ease-in; opacity: 0; }
+.weaveui-toast-body { flex-grow: 1; min-width: 0; }
+.weaveui-toast-title { font-weight: bold; margin-bottom: 1px; }
+.weaveui-toast-message { color: var(--weaveui-text-secondary); }
+.weaveui-toast-action { margin-top: 3px; padding: 1px 6px; font-size: 7px; }
+.weaveui-toast-close { color: var(--weaveui-text-subtle); }
+.weaveui-toast:hover .weaveui-toast-close { color: var(--weaveui-text); }
+@keyframes weaveui-toast-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes weaveui-toast-out { from { opacity: 1; transform: translateX(0); } to { opacity: 0; transform: translateX(24px); } }
+
+/* ---- menu / context menu ---- */
+.weaveui-context-anchor { display: block; }
+.weaveui-menu {
+    position: fixed;
+    min-width: 90px;
+    padding: 2px;
+    background-color: var(--weaveui-surface-3);
+    border: 1px solid var(--weaveui-border-subtle);
+    border-radius: 4px;
+    animation: weaveui-menu-in 90ms ease-out;
+}
+.weaveui-menu-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 3px 6px;
+    border-radius: 2px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.weaveui-menu-item.highlighted { background-color: var(--weaveui-accent); color: var(--weaveui-on-accent); }
+.weaveui-menu-item.danger { color: var(--weaveui-danger-text); }
+.weaveui-menu-item.danger.highlighted { background-color: var(--weaveui-danger); color: var(--weaveui-on-accent); }
+.weaveui-menu-item.disabled { opacity: 0.45; cursor: not-allowed; }
+.weaveui-menu-shortcut { color: var(--weaveui-text-subtle); font-size: 7px; }
+.weaveui-menu-item.highlighted .weaveui-menu-shortcut { color: var(--weaveui-on-accent-muted); }
+.weaveui-menu-header { padding: 3px 6px 2px 6px; color: var(--weaveui-text-subtle); font-size: 7px; font-weight: bold; white-space: nowrap; }
+.weaveui-menu-separator { height: 1px; margin: 2px 4px; background-color: var(--weaveui-border-subtle); }
+@keyframes weaveui-menu-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+
+/* ---- range slider ---- */
+.weaveui-range-slider .weaveui-slider-fill { left: 0; }
+.weaveui-range-slider .weaveui-slider-thumb.active { z-index: 1; }
+.weaveui-range-slider:focus .weaveui-slider-thumb { border-color: var(--weaveui-control-accent, var(--weaveui-accent)); background-color: var(--weaveui-thumb); }
+.weaveui-slider-thumb:focus { border-color: var(--weaveui-focus); background-color: var(--weaveui-control-accent, var(--weaveui-accent)); z-index: 1; }
+
+/* ---- number input ---- */
+.weaveui-number {
+    display: inline-flex;
+    align-items: stretch;
+    background-color: var(--weaveui-surface-2);
+    border: 1px solid var(--weaveui-border);
+    border-radius: 3px;
+}
+.weaveui-number:hover { border-color: var(--weaveui-border-hover); }
+.weaveui-number:focus-within { border-color: var(--weaveui-accent); }
+.weaveui-number-input { flex-grow: 1; min-width: 20px; width: 30px; border: none; border-radius: 0; background-color: transparent; }
+.weaveui-number-dec, .weaveui-number-inc {
+    flex-shrink: 0;
+    width: 13px;
+    padding: 0;
+    background-color: var(--weaveui-surface);
+    border: none;
+    border-radius: 0;
+    color: var(--weaveui-text-muted);
+    font-weight: bold;
+}
+.weaveui-number-dec { border-right: 1px solid var(--weaveui-border); border-radius: 2px 0 0 2px; }
+.weaveui-number-inc { border-left: 1px solid var(--weaveui-border); border-radius: 0 2px 2px 0; }
+.weaveui-number-dec:hover, .weaveui-number-inc:hover { background-color: var(--weaveui-button); color: var(--weaveui-text-strong); }
+.weaveui-number-dec:active, .weaveui-number-inc:active { background-color: var(--weaveui-accent); color: var(--weaveui-on-accent); }
+.weaveui-number-dec:disabled, .weaveui-number-inc:disabled { opacity: 0.35; }
+.weaveui-number.disabled { opacity: 0.5; }
+
+/* ---- select: search & multiple ---- */
+select.multiple .weaveui-select-value { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+.weaveui-select-search { display: block; width: auto; min-width: 0; margin: 1px 1px 3px 1px; }
+.weaveui-select-empty { padding: 3px 6px; color: var(--weaveui-text-subtle); font-style: italic; }
+.weaveui-option-check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 9px;
+    height: 9px;
+    margin-right: 4px;
+    border: 1px solid var(--weaveui-border);
+    border-radius: 2px;
+    color: transparent;
+    font-size: 7px;
+    font-weight: bold;
+    line-height: 1;
+}
+.weaveui-option.selected .weaveui-option-check { background-color: var(--weaveui-accent); border-color: var(--weaveui-accent); color: var(--weaveui-on-accent); }
+.weaveui-select-menu.multiple .weaveui-option.selected { color: var(--weaveui-text); font-weight: normal; }
+
+/* WeaveUIHud: the box around its content, shrink-to-fit from the top left so the content has its own size. */
+.weaveui-hud { position: absolute; left: 0; top: 0; }
+
+/* Metrics overlay (Ctrl + F12 in any WeaveUI screen, WeaveUI.open(metrics = true)); resets what it inherits. */
+.weaveui-metrics {
+    position: fixed; top: 6px; left: 6px; z-index: 1000; width: 150px; max-height: calc(100vh - 12px); overflow-y: auto;
+    padding: 4px 6px 6px; background-color: var(--weaveui-surface-3); opacity: 0.95;
+    border: 1px solid var(--weaveui-border-subtle); border-radius: 4px;
+    font-family: inter; font-size: 6px; font-weight: normal; font-style: normal; line-height: normal;
+    color: var(--weaveui-text); text-align: left; letter-spacing: normal; text-transform: none; white-space: normal;
+}
+.weaveui-metrics-head { display: flex; align-items: center; gap: 3px; margin: -4px -6px 2px; padding: 4px 6px 2px; cursor: move; }
+.weaveui-metrics.dragging .weaveui-metrics-head { cursor: move; }
+.weaveui-metrics-head .weaveui-metrics-btn { cursor: pointer; }
+.weaveui-metrics-title { font-weight: bold; font-size: 7px; }
+.weaveui-metrics-info {
+    width: 7px; height: 7px; margin-right: auto; line-height: 7px; text-align: center; flex-shrink: 0;
+    border: 1px solid var(--weaveui-text-subtle); border-radius: 4px; color: var(--weaveui-text-subtle);
+    font-size: 5px; font-weight: bold;
+}
+.weaveui-metrics-btn { font-size: 6px; padding: 1px 3px; }
+.weaveui-metrics-section { margin-top: 5px; margin-bottom: 1px; color: var(--weaveui-accent); font-weight: bold; }
+.weaveui-metrics-row { display: flex; justify-content: space-between; gap: 4px; line-height: 1.35; }
+.weaveui-metrics-label { color: var(--weaveui-text-muted); white-space: nowrap; }
+.weaveui-metrics-value { white-space: nowrap; }
+.weaveui-metrics-hint { color: var(--weaveui-text-subtle); font-size: 5px; margin-top: 1px; }
+.weaveui-metrics-graph {
+    display: flex; align-items: flex-end; height: 22px; margin-top: 2px;
+    background-color: var(--weaveui-shade); border-radius: 2px; overflow: hidden;
+}
+.weaveui-metrics-bar { flex: 1; min-width: 0; }
+.weaveui-metrics-graph.frame .weaveui-metrics-bar { background-color: var(--weaveui-accent); }
+.weaveui-metrics-graph.cpu .weaveui-metrics-bar { background-color: var(--weaveui-warning); }
+.weaveui-metrics-graph.heap .weaveui-metrics-bar { background-color: var(--weaveui-success); }
+.weaveui-metrics-graph.leak .weaveui-metrics-bar { background-color: var(--weaveui-danger); }
+
+/* CSS inspector (Ctrl + Shift + C in any WeaveUI screen): frame around the element under the mouse and a box with its selectors. */
+.weaveui-inspector-outline {
+    position: fixed; z-index: 1000; pointer-events: none;
+    border: 1px solid var(--weaveui-accent); background-color: var(--weaveui-accent-soft);
+}
+.weaveui-inspector {
+    position: fixed; left: 6px; right: 6px; bottom: 6px; z-index: 1001; pointer-events: none; max-height: 45vh; overflow: hidden;
+    padding: 4px 6px; background-color: var(--weaveui-surface-3); opacity: 0.95;
+    border: 1px solid var(--weaveui-border-subtle); border-radius: 4px;
+    font-family: inter; font-size: 6px; font-weight: normal; font-style: normal; line-height: 1.35;
+    color: var(--weaveui-text); text-align: left; letter-spacing: normal; text-transform: none; white-space: normal;
+}
+.weaveui-inspector.top { top: 6px; bottom: auto; }
+.weaveui-inspector-title { font-weight: bold; font-size: 7px; color: var(--weaveui-accent); }
+.weaveui-inspector-selector { font-weight: bold; color: var(--weaveui-text); }
+.weaveui-inspector-path { color: var(--weaveui-text-muted); }
+.weaveui-inspector-section { margin-top: 3px; font-weight: bold; color: var(--weaveui-text-muted); }
+.weaveui-inspector-rule { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.weaveui-inspector-hint { margin-top: 2px; color: var(--weaveui-text-subtle); font-size: 5px; }

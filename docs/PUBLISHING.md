@@ -1,4 +1,4 @@
-# Publishing GuiLib
+# Publishing WeaveUI
 
 Releases go to a **static Maven repository**: the public GitHub repo
 [`SkyblockOverhaul/maven`](https://github.com/SkyblockOverhaul/maven), served by GitHub Pages at
@@ -11,7 +11,7 @@ Releases go to a **static Maven repository**: the public GitHub repo
 2. **Token:** create a fine-grained personal access token (*Settings → Developer settings → Fine-grained tokens*):
    resource owner `SkyblockOverhaul`, repository access *only* `SkyblockOverhaul/maven`,
    permission *Contents: Read and write*. (The organisation may have to allow fine-grained tokens.)
-3. **Secret:** in `SkyblockOverhaul/SBO-GuiLib` → *Settings → Secrets and variables → Actions* add the token as
+3. **Secret:** in `SkyblockOverhaul/SBO-WeaveUI` → *Settings → Secrets and variables → Actions* add the token as
    `MAVEN_REPO_TOKEN`.
 
 ## Releasing a version
@@ -22,12 +22,12 @@ Releases go to a **static Maven repository**: the public GitHub repo
    both MC versions, runs the tests, publishes into a checkout of the Maven repo and pushes it.
    GitHub Pages updates about a minute later.
 
-Published artifacts: `net.sbo:guilib-26.1.2-fabric:<version>`, `net.sbo:guilib-26.2-fabric:<version>` and `net.sbo:guilib-26.3-fabric:<version>`
+Published artifacts: `net.sbo:weaveui-26.1.2-fabric:<version>`, `net.sbo:weaveui-26.2-fabric:<version>` and `net.sbo:weaveui-26.3-fabric:<version>`
 (jar, sources, POM with license information).
 
 ## Testing locally
 
 ```bash
-./gradlew publishAllPublicationsToStaticRepository -Pguilib.maven.dir=../maven   # into a local checkout
+./gradlew publishAllPublicationsToStaticRepository -Pweaveui.maven.dir=../maven   # into a local checkout
 ./gradlew publishToMavenLocal                                                     # into ~/.m2
 ```

@@ -30,7 +30,7 @@ jobs:
           path: maven-repo
       - name: refuse to overwrite a published version
         run: |
-          if [ -d "maven-repo/net/sbo/guilib-26.2-fabric/$VERSION" ]; then
+          if [ -d "maven-repo/net/sbo/weaveui-26.2-fabric/$VERSION" ]; then
             echo "::error::Version $VERSION is already published. Bump mod.version."
             exit 1
           fi
@@ -42,7 +42,7 @@ jobs:
       - name: setup gradle
         uses: gradle/actions/setup-gradle@v6.3.0
       - name: build and publish
-        run: ./gradlew build publishAllPublicationsToStaticRepository -Pguilib.maven.dir="$GITHUB_WORKSPACE/maven-repo"
+        run: ./gradlew build publishAllPublicationsToStaticRepository -Pweaveui.maven.dir="$GITHUB_WORKSPACE/maven-repo"
       - name: push to maven repository
         working-directory: maven-repo
         run: |
@@ -50,5 +50,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "GuiLib $VERSION"
+          git commit -m "WeaveUI $VERSION"
           git push

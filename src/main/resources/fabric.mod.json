@@ -6,17 +6,17 @@
   "description": "${mod_description}",
   "authors": ["Saotzuri"],
   "contact": {
-    "sources": "https://github.com/SkyblockOverhaul/SBO-GuiLib",
-    "issues": "https://github.com/SkyblockOverhaul/SBO-GuiLib/issues"
+    "sources": "https://github.com/SkyblockOverhaul/SBO-WeaveUI",
+    "issues": "https://github.com/SkyblockOverhaul/SBO-WeaveUI/issues"
   },
-  "license": "LGPL-3.0-only",
+  "license": "LicenseRef-WeaveUI",
   "environment": "client",
   "entrypoints": {
     "client": [
-      { "adapter": "kotlin", "value": "${mod_group}.fabric.GuiLibMod" }
+      { "adapter": "kotlin", "value": "${mod_group}.fabric.WeaveUIMod" }
     ]
   },
-  "accessWidener": "guilib.classtweaker",
+  "accessWidener": "weaveui.classtweaker",
   "depends": {
     "fabricloader": ">=${fabric_loader_version}",
     "minecraft": "${mc_version_constraint}",

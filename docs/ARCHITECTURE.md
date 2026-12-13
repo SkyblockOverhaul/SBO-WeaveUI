@@ -1,4 +1,4 @@
-# GuiLib – Architektur
+# WeaveUI – Architektur
 
 > Freigegebener Architektur-Vorschlag (2026-09-30) plus Umsetzungsstand und Abweichungen am Ende des Dokuments.
 
@@ -15,7 +15,7 @@ Vom Nutzer getroffene Entscheidungen:
 - Rendering: **eigene Render-Pipeline** (SDF-Shader für border-radius/Border) **plus Bilder (PNG) und SVG**.
 - Text: **eigenes TTF-Rendering**, Default-Font **Inter** (gebündelt, OFL), `font-family: minecraft` als Option.
 - Aufbau **wie Elementa: eigenes Repo**, als Maven-Artefakt veröffentlicht, in Mods per `include()` (Jar-in-Jar) eingebunden.
-- Name/Package: **`net.sbo.guilib`**.
+- Name/Package: **`net.sbo.weaveui`**.
 
 ## Analyse-Ergebnisse (SBO-Kotlin)
 - MC **26.1.2 + 26.2**, **Fabric** (Loader 0.19.5, fabric-api, fabric-language-kotlin 1.14.1 / Kotlin 2.4.20), Java 25.
@@ -38,16 +38,16 @@ Vom Nutzer getroffene Entscheidungen:
 - Namen (`UIBlock`, `UIContainer`, `UIText`) ohne Web-Entsprechung; `State<T>`/`bindText` weicht von React-Hooks ab.
 
 ## Repo- und Modulstruktur
-Neues Repo **`SBO-GuiLib`** (git init, Branch `main`), Build-Setup 1:1 nach SBO-Vorbild
-(Preprocessor, gleiche Versionen/Properties), Artefakte `net.sbo:guilib-26.1.2-fabric` / `guilib-26.2-fabric`,
-Mod-ID `guilib`, eigenes `fabric.mod.json`. Abhängigkeiten nur fabric-api, fabric-language-kotlin, **JSVG** (`com.github.weisj:jsvg`, MIT, Jar-in-Jar).
+Neues Repo **`SBO-WeaveUI`** (git init, Branch `main`), Build-Setup 1:1 nach SBO-Vorbild
+(Preprocessor, gleiche Versionen/Properties), Artefakte `net.sbo:weaveui-26.1.2-fabric` / `weaveui-26.2-fabric`,
+Mod-ID `weaveui`, eigenes `fabric.mod.json`. Abhängigkeiten nur fabric-api, fabric-language-kotlin, **JSVG** (`com.github.weisj:jsvg`, MIT, Jar-in-Jar).
 Kein Elementa/UC.
 
 ```
-SBO-GuiLib/
+SBO-WeaveUI/
   settings.gradle.kts, root.gradle.kts, build.gradle.kts, gradle.properties, gradle/libs.versions.toml
   versions/26.1.2-fabric, versions/26.2-fabric, versions/mainProject
-  src/main/kotlin/net/sbo/guilib/
+  src/main/kotlin/net/sbo/weaveui/
     core/            ← REIN Kotlin, KEINE net.minecraft-Imports (per Test erzwungen) → unit-testbar
       dom/           VNode, Element, ComponentType, Hooks, Reconciler, Scheduler
       dsl/           Tag-Funktionen (div, span, p, button, input, img, item, scroll, …), @DslMarker
@@ -56,21 +56,21 @@ SBO-GuiLib/
       event/         UIEvent-Klassen, Dispatcher (Capture/Target/Bubble), HitTest, FocusManager
       paint/         DisplayList (RectCmd mit Radius/Border, TextCmd, ImageCmd, ItemCmd, Clip push/pop, Opacity)
     fabric/          ← MC-abhängig
-      GuiLibScreen   Screen-Adapter (Input → UIEvents, Frame → Update/Layout/Paint)
+      WeaveUIScreen   Screen-Adapter (Input → UIEvents, Frame → Update/Layout/Paint)
       render/        DisplayList → GuiGraphicsExtractor + eigene GuiElementRenderStates, Pipelines, Shader
       font/          FreeType-SDF-Glyphatlas, FontManager, § -Codes → Runs, Vanilla-Font-Adapter
       image/         PNG (NativeImage/DynamicTexture), SVG (JSVG → Raster, Cache pro Größe×GUI-Scale), Items
       resources/     Stylesheet-Loader (Resource-Location), Hot-Reload-Watcher
-      showcase/      Demo-GUI, Command `/guilib showcase`, `/guilib reload`
-  src/main/resources/assets/guilib/
+      showcase/      Demo-GUI, Command `/weaveui showcase`, `/weaveui reload`
+  src/main/resources/assets/weaveui/
     css/ua.css       User-Agent-Stylesheet (Default-Styles aller Elemente)
     shaders/core/    rounded_rect.{vsh,fsh}, sdf_text.{vsh,fsh}
     fonts/Inter-*.ttf (+ OFL-Lizenz)
   src/test/kotlin/…  CSS-Parser, Selektor/Spezifität, Kaskade, Layout, Reconciler
   docs/ARCHITECTURE.md, README.md, AI_GUIDE.md, llms.txt
 ```
-Einbindung in Mods (später, SBO): `implementation(include("net.sbo:guilib-${mcProject}:<ver>"))` aus mavenLocal;
-für schnelle Entwicklung optional Gradle-Composite-Build (`includeBuild("../SBO-GuiLib")`), damit kein Publish-Zyklus nötig ist.
+Einbindung in Mods (später, SBO): `implementation(include("net.sbo:weaveui-${mcProject}:<ver>"))` aus mavenLocal;
+für schnelle Entwicklung optional Gradle-Composite-Build (`includeBuild("../SBO-WeaveUI")`), damit kein Publish-Zyklus nötig ist.
 
 ## Markup-/Komponenten-API (Variante A)
 ```kotlin
@@ -94,7 +94,7 @@ val App = component("App") {
     }
 }
 
-GuiLib.open(App, stylesheets = listOf("sbo:ui/partyfinder.css"))
+WeaveUI.open(App, stylesheets = listOf("sbo:ui/partyfinder.css"))
 ```
 - Tags: `div, span, p, h1–h3, button, input, checkbox, select/option, scroll, img, item, tooltip, modal` + `+"text"`.
 - Props wie React: `className`, `id`, `style` (CSS-String wie HTML-`style=""`, einmal geparst/gecacht), `key`, `disabled`,
@@ -102,10 +102,10 @@ GuiLib.open(App, stylesheets = listOf("sbo:ui/partyfinder.css"))
 - Hooks: `useState`, `useEffect(deps){…; onCleanup{}}`, `useMemo`, `useRef`, `createContext/useContext`, Helfer `setInterval/setTimeout` (Tick-basiert, auto-cleanup).
 - Reconciliation: `setState` markiert Komponente dirty; vor dem nächsten Frame werden **nur dirty Komponenten** neu gerendert,
   Kinder werden nach `(type, key)` gematcht, Element-Baum gepatcht, nur betroffene Teilbäume für Style/Layout dirty markiert.
-  Mehrere setState pro Frame werden gebatcht. Alles auf dem Render-Thread; Async-Daten per `GuiLib.runOnUi {}`.
+  Mehrere setState pro Frame werden gebatcht. Alles auf dem Render-Thread; Async-Daten per `WeaveUI.runOnUi {}`.
 
 ## CSS-System
-- `.css`-Dateien in Resources (`GuiLib.stylesheet("modid:path.css")`) + `ua.css` + Inline-`style`. Eigener Tokenizer/Parser (CSS-Syntax-Subset).
+- `.css`-Dateien in Resources (`WeaveUI.stylesheet("modid:path.css")`) + `ua.css` + Inline-`style`. Eigener Tokenizer/Parser (CSS-Syntax-Subset).
 - Selektoren MVP: `*`, Tag, `.class`, `#id`, Compound (`button.primary:hover`), Nachfahre (` `), Kind (`>`), Liste (`,`),
   Pseudo: `:hover :active :focus :disabled :checked`. Spezifität (a,b,c), Quellreihenfolge, `!important`, Vererbung wie im Web
   (`color`, `font-*`, `line-height`, `text-align`, `cursor`, `visibility`, Custom Properties).
@@ -130,7 +130,7 @@ GuiLib.open(App, stylesheets = listOf("sbo:ui/partyfinder.css"))
    Eingaben → Teilbaum wird übersprungen. Flex-Items werden gemessen und dann final gelayoutet: Größen-Treffer für andere Eingaben merken
    den Knoten als „stale“, falls kein späterer Aufruf passt, legt `fixStaleNodes()` den Teilbaum am Ende neu aus. Knoten mit absolut
    positionierten Nachfahren, deren Containing Block außerhalb liegt, werden nicht gecached. `invalidateLayout()` ohne Knoten (Fonts,
-   Viewport, GUI-Scale) verwirft alles (`epoch`). Tests laufen mit `-Dguilib.layout.verify=true` (`LayoutCheck`): jedes inkrementelle
+   Viewport, GUI-Scale) verwirft alles (`epoch`). Tests laufen mit `-Dweaveui.layout.verify=true` (`LayoutCheck`): jedes inkrementelle
    Layout wird mit einem vollen verglichen.
 4. **Paint**: Element-Baum → `DisplayList` (nur bei Änderung neu gebaut; Hover-Wechsel → Restyle nur des Elements), sortiert nach Stacking-Context/z-index.
 5. **Backend**: DisplayList → `GuiGraphicsExtractor`: Rechtecke/Borders/Radius über eigene `RenderPipeline` mit SDF-Fragment-Shader als
@@ -143,7 +143,7 @@ GuiLib.open(App, stylesheets = listOf("sbo:ui/partyfinder.css"))
 FreeType (LWJGL, über Minecrafts `FreeTypeUtil`, bereits in MC) rastert Glyphen **in der exakten physischen Pixelgröße**
 (`font-size × GUI-Scale`, Light-Hinting) in einen Graustufen-Atlas (1024² Seiten, Shelf-Packing). Gezeichnet wird mit der
 Vanilla-Pipeline `GUI_TEXTURED` (weiße Glyphen, Alpha = Coverage, Vertex-Farbe färbt), Glyphen auf ganze Pixel gesnappt.
-Inter Regular/Medium/SemiBold/Bold/Italic/BoldItalic gebündelt (OFL, `assets/guilib/fonts`). Mods registrieren eigene
+Inter Regular/Medium/SemiBold/Bold/Italic/BoldItalic gebündelt (OFL, `assets/weaveui/fonts`). Mods registrieren eigene
 Fonts per `FontManager.register(family, weight, italic, "modid:fonts/x.ttf")`.
 §-Codes werden in Runs (Farbe/Bold/Italic/Underline/Strikethrough) übersetzt. `font-family: minecraft` nutzt Vanilla-`Font`.
 Fehlende Glyphen → Fallback auf Vanilla-Font (pro Zeichen).
@@ -164,18 +164,18 @@ Fehlende Glyphen → Fallback auf Vanilla-Font (pro Zeichen).
   `calc()`, Grid, `@font-face`, HTTP-Bilder, Markup-Dateien (Variante B/C, erzeugen denselben VNode-Baum), textarea, virtualisierte Listen, HUD-Overlays.
 
 ## Umsetzungsschritte (nach jedem Schritt: `./gradlew build` grün, inkl. Tests beider MC-Versionen)
-0. **Scaffold**: Repo `SBO-GuiLib` anlegen, Build aus SBO übernehmen (root.gradle.kts, multiversion, libs.versions.toml, Class-Tweaker für `guiRenderState`),
+0. **Scaffold**: Repo `SBO-WeaveUI` anlegen, Build aus SBO übernehmen (root.gradle.kts, multiversion, libs.versions.toml, Class-Tweaker für `guiRenderState`),
    leeres Client-Entrypoint, `publishToMavenLocal`. `docs/ARCHITECTURE.md` = dieser freigegebene Plan (inkl. getroffener Entscheidungen).
 1. **CSS-Core**: Tokenizer, Parser, Werte/Einheiten/Farben, Selektoren, Spezifität, Kaskade, Variablen, Warnungen + Tests.
 2. **Layout-Core**: Box-Model, Block, Flexbox, Positionierung, TextMeasurer-Fake + Tests.
 3. **DOM/Reconciler/Hooks** + Tests (State-Update rendert nur Teilbaum, keyed Reorder erhält State, Effect-Cleanup).
-4. **Fabric-Backend v0**: `GuiLibScreen`, Paint mit Vanilla `fill`/`text`, Events/Fokus/Scroll/Scissor → erste Showcase in `runClient`.
+4. **Fabric-Backend v0**: `WeaveUIScreen`, Paint mit Vanilla `fill`/`text`, Events/Fokus/Scroll/Scissor → erste Showcase in `runClient`.
 5. **Eigene Pipeline**: SDF-Rounded-Rect + Border-Shader, PNG-Bilder, SVG via JSVG.
 6. **TTF**: FreeType-SDF-Atlas, Inter, font-size/weight, §-Codes, Wrap/Ellipsis mit echten Metriken.
 7. **Komponenten**: input, checkbox, select, tooltip, modal, `ua.css`.
-8. **Hot-Reload** (WatchService auf `src/main/resources` im Dev-Env) + `/guilib reload`.
+8. **Hot-Reload** (WatchService auf `src/main/resources` im Dev-Env) + `/weaveui reload`.
 9. **Doku & Showcase fertig**: README, AI_GUIDE.md + llms.txt (Elemente, Props, Hooks, CSS-Properties/Selektoren, **Abweichungen vom Web**), Abschlussbericht (fertig / fehlt / nächste Schritte).
-10. *(Optional, erst nach Rückfrage)* SBO-Build: Dependency auf guilib hinzufügen – ohne Änderungen an der Partyfinder-UI.
+10. *(Optional, erst nach Rückfrage)* SBO-Build: Dependency auf weaveui hinzufügen – ohne Änderungen an der Partyfinder-UI.
 
 Bekannte, dokumentierte Abweichungen vom Web: `px` = GUI-Pixel; `box-sizing: border-box` Default; kein Margin-Collapsing;
 kein volles Inline-Formatting (gemischte span/Text-Kinder werden zu einem Rich-Text-Absatz, andere Elemente sind block-/flex-artig);
@@ -183,8 +183,8 @@ kein volles Inline-Formatting (gemischte span/Text-Kinder werden zu einem Rich-T
 
 ## Verifikation
 - `./gradlew build` im Library-Repo (kompiliert 26.1.2 + 26.2, führt Unit-Tests aus: CSS-Parser, Selektor/Spezifität, Kaskade/Variablen, Flex-Layout-Fälle, Reconciler).
-- Test, der sicherstellt, dass `net.sbo.guilib.core` keine `net.minecraft`-Imports enthält.
-- `./gradlew :26.2-fabric:runClient` (und 26.1.2) im Library-Repo → `/guilib showcase`: Hover/Active/Focus-Styles, Klick/Bubbling, Scrollen mit Clipping,
+- Test, der sicherstellt, dass `net.sbo.weaveui.core` keine `net.minecraft`-Imports enthält.
+- `./gradlew :26.2-fabric:runClient` (und 26.1.2) im Library-Repo → `/weaveui showcase`: Hover/Active/Focus-Styles, Klick/Bubbling, Scrollen mit Clipping,
   Texteingabe, Dropdown, Modal, Tooltip, Bilder/SVG/Items, border-radius, Inter-Text scharf bei GUI-Scale 1–4 und Fenster-Resize.
 - Hot-Reload: CSS-Datei im Dev-Run ändern → Showcase aktualisiert sich ohne Neustart; fehlerhafte CSS → Warnung mit Zeile, kein Crash.
 - SBO-Repo bleibt unverändert (bis optionaler Schritt 10).
@@ -198,20 +198,20 @@ TTF, Controls, Hot-Reload, Doku/Showcase). 97 Unit-Tests; visuell geprüft auf 2
 (automatische Screenshots). Schritt 10 (SBO-Einbindung) ist offen und wartet auf Rückfrage.
 
 Entscheidungen/Abweichungen gegenüber dem Vorschlag:
-- **Paketstruktur:** eine Gradle-Quelle statt getrennter Module; `net.sbo.guilib.core` bleibt MC-frei (per Test erzwungen),
-  `net.sbo.guilib.fabric` ist das Backend. Zusätzlich `core/controls` (Input, Select, Tooltip, Modal).
+- **Paketstruktur:** eine Gradle-Quelle statt getrennter Module; `net.sbo.weaveui.core` bleibt MC-frei (per Test erzwungen),
+  `net.sbo.weaveui.fabric` ist das Backend. Zusätzlich `core/controls` (Input, Select, Tooltip, Modal).
 - **Fonts:** Graustufen-Atlas pro physischer Pixelgröße statt SDF (siehe Abschnitt Fonts).
-- **Portale & globale Listener:** `portal { }` (wie `createPortal`) rendert in `#guilib-overlay` (letztes Kind von `body`);
+- **Portale & globale Listener:** `portal { }` (wie `createPortal`) rendert in `#weaveui-overlay` (letztes Kind von `body`);
   `document.addEventListener` / `useDocumentEvent` für „Klick außerhalb“, Escape usw. Select, Tooltip und Modal nutzen das.
-- **Controls:** `input` bekommt intern generierte Kinder (`.guilib-input-text`, `.guilib-caret`, `.guilib-selection`,
-  `.guilib-check`), die der Reconciler nicht anfasst (Shadow-DOM-artig). `select` ist eine Komponente, die ein
+- **Controls:** `input` bekommt intern generierte Kinder (`.weaveui-input-text`, `.weaveui-caret`, `.weaveui-selection`,
+  `.weaveui-check`), die der Reconciler nicht anfasst (Shadow-DOM-artig). `select` ist eine Komponente, die ein
   `select`-Element rendert. `onChange` feuert bei jeder Änderung (React-Semantik, nicht DOM-`change`).
 - **Render-Reihenfolge:** Minecraft sortiert GUI-Quads innerhalb eines Layers nach Scissor/Pipeline/Textur und zeichnet
   Vanilla-Text/Items nach allen Quads. `CommandRenderer` startet deshalb einen neuen Layer (`guiRenderState.up()`),
   sobald sich ein Quad mit anderem Batch-Key überlappt oder nach Vanilla-Text/Items gezeichnet wird.
 - **Stacking:** jedes positionierte Element ist eine eigene Paint-Ebene; `z-index` ordnet Geschwister-Ebenen.
 - **Hot-Reload:** Polling der Quelldatei unter `src/main/resources` (gefunden über den Mod-Container, nach oben gesucht,
-  oder `-Dguilib.resourceDirs`), statt WatchService.
+  oder `-Dweaveui.resourceDirs`), statt WatchService.
 - **Doku-Ort:** Doku liegt im Library-Repo (`README.md`, `llms.txt`, `docs/AI_GUIDE.md`, `docs/ARCHITECTURE.md`) statt
   unter `docs/ui-library/` im SBO-Repo, weil die Library ein eigenes Repo ist.
 

@@ -1,13 +1,15 @@
-# GuiLib
+# WeaveUI
 
-> **AI disclaimer:** GuiLib was made with AI assistance: most of the code and docs were written with
+*Formerly GuiLib.*
+
+> **AI disclaimer:** WeaveUI was made with AI assistance: most of the code and docs were written with
 > **Claude Opus 5.5** (Anthropic) and proofread by **Saotzuri**, who reviews, tests (unit tests + in-game checks on
 > every supported Minecraft version) and maintains it. If anything looks off, please open an issue.
 
 A UI library for Minecraft Fabric mods that works like web development:
 **React-style components and hooks in a Kotlin DSL with HTML tag names, styled with real `.css` files.**
 
-📖 **Documentation: [skyblockoverhaul.github.io/maven/guilib](https://skyblockoverhaul.github.io/maven/guilib/)** — getting started, every element, control, CSS
+📖 **Documentation: [skyblockoverhaul.github.io/maven/weaveui](https://skyblockoverhaul.github.io/maven/weaveui/)** — getting started, every element, control, CSS
 property and event, with in-game screenshots.
 
 ```kotlin
@@ -19,7 +21,7 @@ val Counter = component("Counter") {
     }
 }
 
-GuiLib.open(Counter, stylesheets = listOf("mymod:ui/counter.css"))
+WeaveUI.open(Counter, stylesheets = listOf("mymod:ui/counter.css"))
 ```
 
 ```css
@@ -30,7 +32,7 @@ body { display: flex; align-items: center; justify-content: center; }
 .primary:hover { background-color: #6f9cf2; }
 ```
 
-Why: developers and AI models already know HTML, React and CSS extremely well. GuiLib keeps their names and behaviour
+Why: developers and AI models already know HTML, React and CSS extremely well. WeaveUI keeps their names and behaviour
 wherever possible (`padding`, `justify-content`, `:hover`, `useState`, `onClick`, `className`, keys, bubbling, …), so
 UIs can be written quickly and correctly. Differences from the web are documented in [docs/AI_GUIDE.md](docs/AI_GUIDE.md#6-differences-from-the-web-read-this).
 
@@ -57,13 +59,13 @@ UIs can be written quickly and correctly. Differences from the web are documente
   `title` tooltips, modal dialogs, drag-to-reorder lists (`sortableList`, also between lists, with exit animations), portals — all styleable with CSS.
 - **Minecraft integration:** `text(component)` renders chat components (RGB colors, formatting, hover tooltips incl.
   item tooltips, click events), `useTranslation()` translates keys from lang files and re-renders on language change, item icons (optionally with Minecraft's item tooltip), entity models, player heads.
-- **HUD overlays:** `GuiLibHud` draws a document on the HUD outside any screen (trackers, overlays): laid out at its own size,
+- **HUD overlays:** `WeaveUIHud` draws a document on the HUD outside any screen (trackers, overlays): laid out at its own size,
   paint commands reused every frame until the content changes, `bounds(selector)` for hit-testing parts of it.
-- **Dev workflow:** CSS hot reload from `src/main/resources`, `/guilib showcase`, `/guilib reload`.
+- **Dev workflow:** CSS hot reload from `src/main/resources`, `/weaveui showcase`, `/weaveui reload`.
 
 ## Using it in a mod
 
-GuiLib is a Fabric mod published as `net.sbo:guilib-<mc>-fabric` (currently `26.1.2-fabric`, `26.2-fabric` and `26.3-fabric`)
+WeaveUI is a Fabric mod published as `net.sbo:weaveui-<mc>-fabric` (currently `26.1.2-fabric`, `26.2-fabric` and `26.3-fabric`)
 to the SkyblockOverhaul Maven repository.
 
 ```kotlin
@@ -75,56 +77,59 @@ repositories {
     }
 }
 dependencies {
-    implementation(include("net.sbo:guilib-26.2-fabric:0.1.0")!!) // jar-in-jar, like Elementa
+    implementation(include("net.sbo:weaveui-26.2-fabric:0.1.0")!!) // jar-in-jar, like Elementa
 }
 ```
 
-and add `"guilib": ">=0.1.0"` to `depends` in your `fabric.mod.json`.
+and add `"weaveui": ">=0.1.0"` to `depends` in your `fabric.mod.json`.
 
-While working on GuiLib and a mod at the same time, use a Gradle composite build instead
-(`includeBuild("../SBO-GuiLib")` with a dependency substitution, see SBO's `settings.gradle.kts`), or
+While working on WeaveUI and a mod at the same time, use a Gradle composite build instead
+(`includeBuild("../SBO-WeaveUI")` with a dependency substitution, see SBO's `settings.gradle.kts`), or
 `./gradlew publishToMavenLocal` + `mavenLocal()`.
 
 Releasing a new version is described in [docs/PUBLISHING.md](docs/PUBLISHING.md).
 
 ## Documentation
 
-- **[Docs site](https://skyblockoverhaul.github.io/maven/guilib/)** — guide and full reference with screenshots: [getting started](https://skyblockoverhaul.github.io/maven/guilib/getting-started.html),
-  [elements](https://skyblockoverhaul.github.io/maven/guilib/elements.html), [controls](https://skyblockoverhaul.github.io/maven/guilib/controls.html), [CSS](https://skyblockoverhaul.github.io/maven/guilib/css.html), [differences from the web](https://skyblockoverhaul.github.io/maven/guilib/differences.html), [changelog](https://skyblockoverhaul.github.io/maven/guilib/changelog.html).
+- **[Docs site](https://skyblockoverhaul.github.io/maven/weaveui/)** — guide and full reference with screenshots: [getting started](https://skyblockoverhaul.github.io/maven/weaveui/getting-started.html),
+  [elements](https://skyblockoverhaul.github.io/maven/weaveui/elements.html), [controls](https://skyblockoverhaul.github.io/maven/weaveui/controls.html), [CSS](https://skyblockoverhaul.github.io/maven/weaveui/css.html), [differences from the web](https://skyblockoverhaul.github.io/maven/weaveui/differences.html), [changelog](https://skyblockoverhaul.github.io/maven/weaveui/changelog.html).
 - [docs/AI_GUIDE.md](docs/AI_GUIDE.md) — complete reference: elements, props, hooks, events, CSS, web differences, recipes.
 - [llms.txt](llms.txt) — short entry point for AI tools.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — design and rendering pipeline (German).
-- Showcase: [Showcase.kt](src/main/kotlin/net/sbo/guilib/fabric/showcase/Showcase.kt), [showcase.css](src/main/resources/assets/guilib/showcase/showcase.css).
+- Showcase: [Showcase.kt](src/main/kotlin/net/sbo/weaveui/fabric/showcase/Showcase.kt), [showcase.css](src/main/resources/assets/weaveui/showcase/showcase.css).
 
 ## Development
 
 ```bash
 ./gradlew build                     # all MC versions + unit tests
-./gradlew :26.2-fabric:runClient    # then /guilib showcase
+./gradlew :26.2-fabric:runClient    # then /weaveui showcase
 ```
 
-- `src/main/kotlin/net/sbo/guilib/core` is pure Kotlin (no Minecraft imports, enforced by a test): CSS engine,
+- `src/main/kotlin/net/sbo/weaveui/core` is pure Kotlin (no Minecraft imports, enforced by a test): CSS engine,
   layout, DOM/reconciler/hooks, events, painter, controls. Unit tests live in `src/test/kotlin`.
-- `src/main/kotlin/net/sbo/guilib/fabric` is the Minecraft backend: screen, render pipelines, fonts, images, resources.
+- `src/main/kotlin/net/sbo/weaveui/fabric` is the Minecraft backend: screen, render pipelines, fonts, images, resources.
 - Version differences use the ReplayMod preprocessor (`//#if MC >= 26.2`); `src/` targets 26.1.2. 26.3 replaced GLFW
   with SDL (keys, mouse buttons, cursors) and moved the render API to `com.mojang.renderpearl`; it has its own
-  `guilib.classtweaker` and shader copies in `versions/26.3-fabric/src/main/resources` (shaders generated by
+  `weaveui.classtweaker` and shader copies in `versions/26.3-fabric/src/main/resources` (shaders generated by
   `python scripts/gen_shaders_26_3.py` - rerun it after changing a shader).
 - Tag functions are generated: edit `scripts/gen_tags.py`, run `python scripts/gen_tags.py`.
-- Visual checks without clicking: `./gradlew :26.2-fabric:runClient -Pguilib.dev.shots=all` opens every showcase
+- Visual checks without clicking: `./gradlew :26.2-fabric:runClient -Pweaveui.dev.shots=all` opens every showcase
   section, saves screenshots to `versions/26.2-fabric/run/screenshots/` and quits
   (see `src/dev/kotlin/.../DevAutomation.kt` for hover/click/type scripts). This lives in a separate `dev` source set
   that is only loaded by this repository's own `runClient` — it is never packaged into the jar or published.
-  Add `-Pguilib.dev.world=GuiLibTest` to load (or create) a creative world first, for items and entities.
+  Add `-Pweaveui.dev.world=WeaveUITest` to load (or create) a creative world first, for items and entities.
 
 ## License
 
-GuiLib is licensed under the **GNU Lesser General Public License v3.0** ([COPYING.LESSER](COPYING.LESSER), which
-builds on the GPL v3 in [COPYING](COPYING)). You may use GuiLib in mods under any license, including closed-source ones;
-changes to GuiLib itself must be published under the LGPL.
+WeaveUI is source-available under the [WeaveUI License](LICENSE). You may use and bundle release builds in mods under
+any license, including closed-source ones. You may fork the repository only to contribute back through pull requests;
+publishing modified versions or builds of a fork is not allowed. Report bugs and feature requests as issues. See
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+WeaveUI was previously named GuiLib (mod id `guilib`, package `net.sbo.guilib`). GuiLib 0.12.20 and older were released under the GNU Lesser General Public License v3.0 and stay under it.
 
 Bundled third-party components:
-- Inter font — SIL Open Font License 1.1 (`src/main/resources/assets/guilib/fonts/inter-license.txt`)
+- Inter font — SIL Open Font License 1.1 (`src/main/resources/assets/weaveui/fonts/inter-license.txt`)
 - JSVG (bundled jar-in-jar) — MIT License
 
 Credits:

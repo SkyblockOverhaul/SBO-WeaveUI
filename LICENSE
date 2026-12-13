@@ -1,0 +1,70 @@
+WeaveUI License
+Copyright (c) 2025-2026 Saotzuri. All rights reserved.
+
+WeaveUI was previously named GuiLib. This license applies to versions
+released after 0.12.20. GuiLib 0.12.20 and older stay under the GNU Lesser
+General Public License v3.0 they were released with.
+
+"WeaveUI" means the source code, resources and compiled files in this
+repository, except the third-party components listed at the end, which keep
+their own licenses. A "Release" is an unmodified compiled build of WeaveUI
+published by the copyright holder (for example on the project's Maven
+repository or its GitHub releases).
+
+1. Using WeaveUI in your mod
+
+   You may, free of charge, use a Release as a dependency of your own mod or
+   program, and you may bundle the unmodified Release inside your mod (for
+   example jar-in-jar) and distribute it with your mod. Your mod may be under
+   any license, including a closed-source one. This license does not cover
+   your own code.
+
+2. Reading the source
+
+   You may view and study the source code, and build it locally for your own
+   use and testing.
+
+3. Forks for contributions only
+
+   You may fork this repository and change your fork only to prepare
+   contributions to this repository (pull requests, or patches attached to
+   issues). You may not publish, distribute or offer for download a modified
+   version of WeaveUI, or any build made from a fork, and you may not publish
+   WeaveUI or a part of it as your own or under another name. Bugs and feature
+   requests belong in this repository's issue tracker.
+
+4. Contributions
+
+   By submitting a contribution (a pull request, patch or code in an issue)
+   you confirm that you have the right to submit it, and you grant the
+   copyright holder a perpetual, worldwide, non-exclusive, royalty-free,
+   irrevocable license to use, modify, sublicense and distribute your
+   contribution under any license, including this one and later versions of
+   it.
+
+5. Notices
+
+   Keep this license and the copyright notice inside any copy of a Release you
+   distribute. Do not remove or change them.
+
+6. Everything else
+
+   Any right not granted here is reserved by the copyright holder. Permission
+   for other uses can be asked for in the repository's issue tracker.
+
+7. No warranty
+
+   WeaveUI is provided "as is", without warranty of any kind, express or
+   implied, including the warranties of merchantability, fitness for a
+   particular purpose and non-infringement. In no event shall the copyright
+   holder be liable for any claim, damages or other liability arising from or
+   in connection with WeaveUI or its use.
+
+8. Termination
+
+   If you break this license, your rights under it end automatically.
+
+Third-party components bundled with WeaveUI, under their own licenses:
+- Inter font: SIL Open Font License 1.1
+  (src/main/resources/assets/weaveui/fonts/inter-license.txt)
+- JSVG (bundled jar-in-jar): MIT License

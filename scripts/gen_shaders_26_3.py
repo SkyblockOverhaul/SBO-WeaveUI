@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates the Minecraft 26.3 copies of GuiLib's shaders.
+"""Generates the Minecraft 26.3 copies of WeaveUI's shaders.
 
 26.3 compiles core shaders to SPIR-V, which needs explicit `layout(location = n)` on every vertex input and
 varying, and it reordered vanilla's `DynamicTransforms` uniform block. The shaders in src/main/resources stay
@@ -13,8 +13,8 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "src/main/resources/assets/guilib/shaders/core"
-DST = ROOT / "versions/26.3-fabric/src/main/resources/assets/guilib/shaders/core"
+SRC = ROOT / "src/main/resources/assets/weaveui/shaders/core"
+DST = ROOT / "versions/26.3-fabric/src/main/resources/assets/weaveui/shaders/core"
 
 OLD_BLOCK = re.compile(r"layout\(std140\) uniform DynamicTransforms \{.*?\};", re.S)
 NEW_BLOCK = """layout(std140) uniform DynamicTransforms {
