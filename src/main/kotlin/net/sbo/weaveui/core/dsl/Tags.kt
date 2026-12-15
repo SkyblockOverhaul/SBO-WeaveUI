@@ -2062,7 +2062,7 @@ fun NodeBuilder.item(
     element("item", key, id, className, style, ref, attrs, handlers, null)
 }
 
-/** Minecraft entity model (48×72 by default), scaled to fit the box. `entity` is a `net.minecraft.world.entity.LivingEntity`, e.g. `FakePlayer.of("Notch")`. `followMouse` turns it towards the cursor; otherwise it looks at its center offset by `lookX`/`lookY` px. `scale` multiplies the fitted size. (Not an HTML tag.) */
+/** Minecraft entity model (48×72 by default), scaled to fit the box. `entity` is a `net.minecraft.world.entity.LivingEntity`, e.g. `FakePlayer.of("Notch")`. `followMouse` turns it towards the cursor; otherwise it looks at its center offset by `lookX`/`lookY` px. `scale` multiplies the fitted size. `glow` draws a ring in that color (ARGB, `0xFF55FF55.toInt()`) around the model like Minecraft's glowing effect. CSS `opacity` fades the model. (Not an HTML tag.) */
 fun NodeBuilder.entity(
     entity: Any,
     className: String? = null,
@@ -2076,6 +2076,7 @@ fun NodeBuilder.entity(
     lookX: Float = 0f,
     lookY: Float = 0f,
     scale: Float = 1f,
+    glow: Int? = null,
     onClick: ((MouseEvent) -> Unit)? = null,
     onDoubleClick: ((MouseEvent) -> Unit)? = null,
     onContextMenu: ((MouseEvent) -> Unit)? = null,
@@ -2099,6 +2100,7 @@ fun NodeBuilder.entity(
     attrs["lookx"] = lookX
     attrs["looky"] = lookY
     attrs["scale"] = scale
+    if (glow != null) attrs["glow"] = glow
     val handlers = HashMap<String, (UIEvent) -> Unit>()
     handlers.on("click", onClick)
     handlers.on("dblclick", onDoubleClick)

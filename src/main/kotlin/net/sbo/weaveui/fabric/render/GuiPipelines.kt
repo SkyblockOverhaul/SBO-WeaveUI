@@ -3,6 +3,7 @@ package net.sbo.weaveui.fabric.render
 import net.minecraft.resources.Identifier
 //#if MC >= 26.4
 //$$ import com.mojang.blaze3d.pipeline.RenderPipeline
+//$$ import com.mojang.blaze3d.vertex.DefaultVertexFormat
 //$$ import com.mojang.blaze3d.vertex.VertexFormat
 //$$ import com.mojang.renderpearl.api.GpuFormat
 //$$ import com.mojang.renderpearl.api.pipeline.PrimitiveTopology
@@ -93,6 +94,20 @@ object GuiPipelines {
         RenderPipelines.GUI_TEXTURED
         //#endif
 
+    /** Vanilla's textured GUI pipeline for premultiplied colors, which Minecraft blits its picture-in-picture textures with. */
+    val GUI_TEXTURED_PREMULTIPLIED_ALPHA: GuiPipelineRef =
+        //#if MC >= 26.4
+        //$$ GuiPipeline.TEXTURED_PREMULTIPLIED_ALPHA
+        //#else
+        RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA
+        //#endif
+
+    /**
+     * The glow of `entity(glow = …)`: blits the entity's picture-in-picture texture as a ring in the vertex color
+     * around the model (`weaveui:core/entity_glow`, with vanilla's `position_tex_color` vertex shader).
+     */
+    val ENTITY_GLOW: GuiPipelineRef = texturedPipeline("entity_glow")
+
     /** A pipeline that uses `weaveui:core/<name>` shaders with [ROUNDED_FORMAT] quads. */
     private fun pipeline(name: String): GuiPipelineRef {
         //#if MC >= 26.4
@@ -115,6 +130,32 @@ object GuiPipelines {
                 .withVertexShader(id("core/$name"))
                 .withFragmentShader(id("core/$name"))
                 .quads(ROUNDED_FORMAT)
+                .build(),
+        )
+        //#endif
+    }
+
+    /** A textured pipeline like vanilla's `GUI_TEXTURED` with the fragment shader `weaveui:core/<name>`. */
+    private fun texturedPipeline(name: String): GuiPipelineRef {
+        //#if MC >= 26.4
+        //$$ // Built like vanilla's textured GUI pipelines in RenderPipelines.gui.
+        //$$ val pipeline = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+        //$$     .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+        //$$     .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+        //$$     .withColorTargetState(GuiRenderPipelineVariant.TEXTURED.colorTargetState())
+        //$$     .withPrimitiveTopology(PrimitiveTopology.QUADS)
+        //$$     .withLocation(id("pipeline/$name"))
+        //$$     .withVertexShader(Identifier.withDefaultNamespace("core/position_tex_color"))
+        //$$     .withFragmentShader(id("core/$name"))
+        //$$     .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+        //$$     .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
+        //$$     .build()
+        //$$ return GuiPipeline.of { pipeline }
+        //#else
+        return RenderPipelines.register(
+            RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
+                .withLocation(id("pipeline/$name"))
+                .withFragmentShader(id("core/$name"))
                 .build(),
         )
         //#endif

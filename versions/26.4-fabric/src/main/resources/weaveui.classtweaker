@@ -7,3 +7,4 @@ accessible	class	net/minecraft/client/renderer/state/gui/GuiRenderState$Node
 accessible	field	net/minecraft/client/renderer/state/gui/GuiTextRenderState preparedText Lnet/minecraft/client/gui/Font$PreparedText;
 accessible	field	net/minecraft/client/renderer/state/gui/GuiTextRenderState bounds Lnet/minecraft/client/gui/navigation/ScreenRectangle;
 accessible	method	com/mojang/blaze3d/platform/cursor/CursorType <init> (Ljava/lang/String;J)V
+accessible	field	net/minecraft/client/gui/render/pip/PictureInPictureRenderer textureView Lcom/mojang/renderpearl/api/textures/GpuTextureView;

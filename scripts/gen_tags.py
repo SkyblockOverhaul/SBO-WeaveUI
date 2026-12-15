@@ -56,6 +56,7 @@ ENTITY = [
     ("lookX", "Float", "0f", "lookx"),
     ("lookY", "Float", "0f", "looky"),
     ("scale", "Float", "1f", "scale"),
+    ("glow", "Int?", "null", "glow"),
 ]
 CELL = [("colSpan", "Int?", "null", "colspan"), ("rowSpan", "Int?", "null", "rowspan")]
 COL = [("span", "Int?", "null", "span")]
@@ -107,8 +108,8 @@ TAGS = {
     "hr": ("Horizontal rule.", [], False),
     "img": ("Image: `src` is a resource location (`\"modid:textures/x.png\"`); PNG, SVG and (animated) GIF are supported.", IMG, False),
     "item": ("Minecraft item icon (16×16 by default). `stack` is a `net.minecraft.world.item.ItemStack`; `tooltip = true` shows Minecraft's item tooltip while the icon is hovered. (Not an HTML tag.)", ITEM, False),
-    "entity": ("Minecraft entity model (48×72 by default), scaled to fit the box. `entity` is a `net.minecraft.world.entity.LivingEntity`, e.g. `FakePlayer.of(\"Notch\")`. `followMouse` turns it towards the cursor; otherwise it looks at its center offset by `lookX`/`lookY` px. `scale` multiplies the fitted size. (Not an HTML tag.)", ENTITY, False),
-    "player-head": ("Minecraft player face (16×16 by default), like in the tab list. `player` is a name (`String`), a `UUID`, a `GameProfile`, a `ResolvableProfile` or an `AbstractClientPlayer`; the skin loads in the background (default skin until then; with a `UUID` a lookup Mojang refused is retried) and works without a world. `hat = false` hides the hat layer. (Not an HTML tag.)", PLAYER_HEAD, False),
+    "entity": ("Minecraft entity model (48×72 by default), scaled to fit the box. `entity` is a `net.minecraft.world.entity.LivingEntity`, e.g. `FakePlayer.of(\"Notch\")`. `followMouse` turns it towards the cursor; otherwise it looks at its center offset by `lookX`/`lookY` px. `scale` multiplies the fitted size. `glow` draws a ring in that color (ARGB, `0xFF55FF55.toInt()`) around the model like Minecraft's glowing effect. CSS `opacity` fades the model. (Not an HTML tag.)", ENTITY, False),
+    "player-head": ("Minecraft player face (16×16 by default), like in the tab list. `player` is a name (`String`), a `UUID`, a `GameProfile`, a `ResolvableProfile` or an `AbstractClientPlayer`; the skin loads in the background (default skin until then; with a `UUID` a lookup Mojang refused is retried, one at a time for all heads) and works without a world. `hat = false` hides the hat layer. (Not an HTML tag.)", PLAYER_HEAD, False),
     "input": ("Form input. `type`: `text`, `password`, `number`, `checkbox`. Controlled like React: pass `value`/`checked` and update them in `onInput`/`onChange`.", INPUT, False),
 }
 

@@ -13,6 +13,7 @@ import net.sbo.weaveui.core.Log
 import net.sbo.weaveui.core.Warmup
 import net.sbo.weaveui.fabric.font.FontManager
 import net.sbo.weaveui.fabric.image.Images
+import net.sbo.weaveui.fabric.render.EntityEffects
 import net.sbo.weaveui.fabric.render.GuiPipelines
 import net.sbo.weaveui.fabric.resources.HotReload
 import net.sbo.weaveui.fabric.resources.Stylesheets
@@ -50,6 +51,7 @@ object WeaveUIMod : ClientModInitializer {
         }
         registerFontReload()
         GuiPipelines.init()
+        EntityEffects.init()
         HotReload.init()
         Images.warmUp()
         startWarmup()

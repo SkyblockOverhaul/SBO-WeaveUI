@@ -716,13 +716,14 @@ object CommandRenderer {
     }
 
     /**
-     * Draws an entity like the player model in the inventory, centered in and scaled to fit the element's box.
+     * Draws an entity like the player model in the inventory, centered in and scaled to fit the element's box. The
+     * element's opacity and its `glow` color are applied by [EntityEffects].
      * Inspired by SkyHanni's `FakePlayerRenderable` (https://github.com/hannibal002/SkyHanni).
      */
     private fun drawEntity(ctx: GuiGraphicsExtractor, cmd: PaintCommand.Replaced) {
         val el = cmd.element
         val entity = el.getAttribute("entity") as? LivingEntity ?: return
-        if (cmd.width <= 0f || cmd.height <= 0f) return
+        if (cmd.width <= 0f || cmd.height <= 0f || cmd.alpha <= 0f) return
         // Minecraft renders entities as a picture-in-picture at absolute GUI coordinates and ignores the pose, so the
         // box is mapped through it here (own screen scale, scale()/rotate() transforms). Rotated boxes use their
         // bounding box; the entity itself stays upright.
@@ -754,6 +755,9 @@ object CommandRenderer {
         InventoryScreen.extractEntityInInventoryFollowsMouse(ctx, x1, y1, x2, y2, size, 0.0625f, lookAt.x, lookAt.y, entity)
         //#endif
         pose.popMatrix()
+        // Vanilla blits the entity fully opaque and without a glow, so it is swapped for one that has both.
+        val glow = el.getAttribute("glow") as? Int
+        if (cmd.alpha < 1f || glow != null) EntityEffects.wrapLast(ctx, cmd.alpha, glow)
     }
 
     //#if MC >= 26.4

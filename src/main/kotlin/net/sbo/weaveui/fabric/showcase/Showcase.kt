@@ -999,6 +999,13 @@ object Showcase {
             players.getOrNull(1)?.let { entity(it, className = "entity-box", lookX = 30f, title = "Notch") }
             entity(players[0], className = "entity-box small", title = "Fits any box size")
         }
+        h3 { +"Glow and opacity" }
+        p(className = "muted") { +"entity(…, glow = 0xFF55FF55.toInt()), style = \"opacity: 0.4\"" }
+        div(className = "row") {
+            entity(players[0], className = "entity-box", lookX = 30f, glow = 0xFF55FF55.toInt(), title = "Glow")
+            entity(players[0], className = "entity-box", lookX = 30f, style = "opacity: 0.4", title = "Opacity 0.4")
+            entity(players[0], className = "entity-box", lookX = 30f, glow = 0xFFFF55FF.toInt(), style = "opacity: 0.6", title = "Both")
+        }
         h3 { +"Inside containers" }
         div(className = "row entity-containers") {
             div {
