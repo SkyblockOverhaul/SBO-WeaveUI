@@ -65,7 +65,10 @@ object WeaveUIMod : ClientModInitializer {
     private fun registerFontReload() {
         val id = Identifier.fromNamespaceAndPath(MOD_ID, "fonts")
         val loader = ResourceLoader.get(PackType.CLIENT_RESOURCES)
-        loader.registerReloadListener(id, ResourceManagerReloadListener { FontManager.clearCaches() })
+        loader.registerReloadListener(id, ResourceManagerReloadListener {
+            FontManager.clearCaches()
+            Stylesheets.reloadAll()
+        })
         loader.addListenerOrdering(ResourceReloaderKeys.Client.FONTS, id)
     }
 

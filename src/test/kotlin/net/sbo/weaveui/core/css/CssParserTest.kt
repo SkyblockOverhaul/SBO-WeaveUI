@@ -23,6 +23,14 @@ class CssParserTest {
     }
 
     @Test
+    fun preservesEscapedNamesNumericSpellingAndPositions() {
+        val tokens = Tokenizer("foo\\2d bar\\!\n-.50E+2P\\58  +01%").tokenize()
+        assertEquals(Token(TokenType.IDENT, "foo-bar!", 1, 1), tokens[0])
+        assertEquals(Token(TokenType.DIMENSION, "-.50E+2", 2, 1, -50.0, "px"), tokens[2])
+        assertEquals(Token(TokenType.PERCENTAGE, "+01", 2, 14, 1.0), tokens[4])
+    }
+
+    @Test
     fun tokenizesNumbersUnitsAndHashes() {
         val tokens = Tokenizer("width: -1.5em; color:#ff0 /* c */ 50%").tokenize().filter { it.type != TokenType.WHITESPACE }
         assertEquals(

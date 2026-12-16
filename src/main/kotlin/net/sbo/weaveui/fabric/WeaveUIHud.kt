@@ -54,6 +54,7 @@ class WeaveUIHud(private val stylesheets: List<String> = emptyList()) {
 
     /** Reloads the stylesheets, e.g. after a resource reload. */
     fun reloadStylesheets() {
+        Stylesheets.invalidate()
         root.document.setStylesheets(Stylesheets.loadAll(stylesheets))
     }
 

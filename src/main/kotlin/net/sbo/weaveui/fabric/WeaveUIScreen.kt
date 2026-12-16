@@ -61,6 +61,11 @@ open class WeaveUIScreen(
 
     /** Reloads all stylesheets (used by hot reload and `/weaveui reload`). */
     fun reloadStylesheets() {
+        Stylesheets.invalidate()
+        applyStylesheets()
+    }
+
+    internal fun applyStylesheets() {
         root.document.setStylesheets(Stylesheets.loadAll(stylesheets))
     }
 
