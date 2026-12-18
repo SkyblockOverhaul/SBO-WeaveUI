@@ -32,29 +32,13 @@ object Stylesheets {
     }
 
     fun load(location: String, origin: Origin = Origin.AUTHOR): Stylesheet? {
-        Warmup.await() // the parser must not run on two threads at once
-        val text = readText(location) ?: return null
-        val key = CacheKey(location, origin, text)
-        synchronized(cache) { cache[key] }?.let { return it }
-        val sheet = Stylesheet.parse(text, location, origin)
-        synchronized(cache) { cache[key] = sheet }
-        return sheet
+        Warmup.await() // Never join the warm-up thread while holding the cache lock.
+        return cache.load(location, origin, HotReload.enabled)
     }
 
-    private data class CacheKey(val location: String, val origin: Origin, val text: String)
+    private val cache = StylesheetCache(::readText)
 
-    /**
-     * Parsed stylesheets by their text (parsed sheets are immutable and shared by every screen), so opening a screen
-     * doesn't parse ua.css and the mod's CSS again; a changed file (hot reload, resource pack) has a new key.
-     */
-    private val cache = object : LinkedHashMap<CacheKey, Stylesheet>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<CacheKey, Stylesheet>?) = size > 64
-    }
-
-    /** Adds the user-agent stylesheet parsed by [net.sbo.weaveui.core.Warmup] from the bundled ua.css. */
-    internal fun primeUserAgent(text: String, sheet: Stylesheet) {
-        synchronized(cache) { cache[CacheKey(UA_LOCATION, Origin.USER_AGENT, text)] = sheet }
-    }
+    internal fun primeUserAgent(text: String, sheet: Stylesheet) = cache.primeUserAgent(text, sheet)
 
     /** The user-agent stylesheet followed by the given author stylesheets. */
     fun loadAll(locations: List<String>): List<Stylesheet> = buildList {
@@ -70,9 +54,45 @@ object Stylesheets {
         openScreens -= screen
     }
 
+    internal fun invalidate() = cache.invalidate()
+
     /** Re-reads the stylesheets of every open WeaveUI screen. */
     fun reloadAll() {
+        cache.invalidate()
         Log.resetOnce()
-        openScreens.toList().forEach { it.reloadStylesheets() }
+        openScreens.toList().forEach { it.applyStylesheets() }
+    }
+}
+
+/** Only a successful resource read can validate a sheet for the current pack generation. */
+internal class StylesheetCache(private val read: (String) -> String?) {
+    private data class Key(val location: String, val origin: Origin)
+    private data class CachedSheet(val text: String, val sheet: Stylesheet, val generation: Long)
+
+    private var generation = 0L
+    private val entries = object : LinkedHashMap<Key, CachedSheet>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Key, CachedSheet>?) = size > 64
+    }
+
+    @Synchronized
+    fun primeUserAgent(text: String, sheet: Stylesheet) {
+        entries.putIfAbsent(Key(Stylesheets.UA_LOCATION, Origin.USER_AGENT), CachedSheet(text, sheet, -1))
+    }
+
+    @Synchronized
+    fun invalidate() {
+        generation++
+    }
+
+    @Synchronized
+    fun load(location: String, origin: Origin, hotReload: Boolean): Stylesheet? {
+        val key = Key(location, origin)
+        val previous = entries[key]
+        if (!hotReload && previous?.generation == generation) return previous.sheet
+
+        val text = read(location) ?: return null
+        val sheet = if (previous?.text == text) previous.sheet else Stylesheet.parse(text, location, origin)
+        entries[key] = CachedSheet(text, sheet, generation)
+        return sheet
     }
 }

@@ -91,7 +91,7 @@ class Tokenizer(private val src: String) {
                 advance()
                 if (startsIdent(0)) tok(TokenType.AT_KEYWORD, readName()) else tok(TokenType.DELIM, "@")
             }
-            startsNumber() -> readNumeric(l, c0)
+            startsNumber(c) -> readNumeric(l, c0)
             startsIdent(0) -> readIdentLike(l, c0)
             else -> {
                 advance()
@@ -160,8 +160,7 @@ class Tokenizer(private val src: String) {
         }
     }
 
-    private fun startsNumber(): Boolean {
-        val c = peek()
+    private fun startsNumber(c: Char): Boolean {
         return when {
             c.isDigit() -> true
             c == '.' -> peek(1).isDigit()
@@ -171,7 +170,11 @@ class Tokenizer(private val src: String) {
     }
 
     private fun readName(): String {
-        val sb = StringBuilder()
+        val start = pos
+        while (isNameChar(peek())) advance()
+        if (peek() != '\\') return src.substring(start, pos)
+
+        val sb = StringBuilder().append(src, start, pos)
         while (pos < src.length) {
             val c = peek()
             when {
@@ -186,25 +189,26 @@ class Tokenizer(private val src: String) {
     }
 
     private fun readNumeric(l: Int, c0: Int): Token {
-        val sb = StringBuilder()
-        if (peek() == '+' || peek() == '-') sb.append(advance())
-        while (peek().isDigit()) sb.append(advance())
+        val start = pos
+        if (peek() == '+' || peek() == '-') advance()
+        while (peek().isDigit()) advance()
         if (peek() == '.' && peek(1).isDigit()) {
-            sb.append(advance())
-            while (peek().isDigit()) sb.append(advance())
+            advance()
+            while (peek().isDigit()) advance()
         }
         if ((peek() == 'e' || peek() == 'E') && (peek(1).isDigit() || ((peek(1) == '+' || peek(1) == '-') && peek(2).isDigit()))) {
-            sb.append(advance())
-            if (peek() == '+' || peek() == '-') sb.append(advance())
-            while (peek().isDigit()) sb.append(advance())
+            advance()
+            if (peek() == '+' || peek() == '-') advance()
+            while (peek().isDigit()) advance()
         }
-        val value = sb.toString().toDouble()
+        val text = src.substring(start, pos)
+        val value = text.toDouble()
         return when {
             peek() == '%' -> {
-                advance(); Token(TokenType.PERCENTAGE, sb.toString(), l, c0, value)
+                advance(); Token(TokenType.PERCENTAGE, text, l, c0, value)
             }
-            startsIdent(0) -> Token(TokenType.DIMENSION, sb.toString(), l, c0, value, readName().lowercase())
-            else -> Token(TokenType.NUMBER, sb.toString(), l, c0, value)
+            startsIdent(0) -> Token(TokenType.DIMENSION, text, l, c0, value, readName().lowercase())
+            else -> Token(TokenType.NUMBER, text, l, c0, value)
         }
     }
 
