@@ -6,6 +6,7 @@ import net.sbo.weaveui.core.Log
 import net.sbo.weaveui.core.Warmup
 import net.sbo.weaveui.core.css.Origin
 import net.sbo.weaveui.core.css.Stylesheet
+import net.sbo.weaveui.fabric.WeaveUIHud
 import net.sbo.weaveui.fabric.WeaveUIScreen
 import java.util.Collections
 import java.util.WeakHashMap
@@ -15,6 +16,9 @@ object Stylesheets {
     const val UA_LOCATION = "weaveui:css/ua.css"
 
     private val openScreens: MutableSet<WeaveUIScreen> = Collections.newSetFromMap(WeakHashMap())
+
+    /** Mounted HUDs; weak, so a HUD dropped without [WeaveUIHud.unmount] doesn't stay alive. */
+    private val huds: MutableSet<WeaveUIHud> = Collections.newSetFromMap(WeakHashMap())
 
     /** Reads `assets/<namespace>/<path>` for a location like `"mymod:ui/main.css"`. */
     fun readText(location: String): String? {
@@ -54,13 +58,22 @@ object Stylesheets {
         openScreens -= screen
     }
 
+    internal fun watch(hud: WeaveUIHud) {
+        huds += hud
+    }
+
+    internal fun unwatch(hud: WeaveUIHud) {
+        huds -= hud
+    }
+
     internal fun invalidate() = cache.invalidate()
 
-    /** Re-reads the stylesheets of every open WeaveUI screen. */
+    /** Re-reads the stylesheets of every open WeaveUI screen and every mounted HUD. */
     fun reloadAll() {
         cache.invalidate()
         Log.resetOnce()
         openScreens.toList().forEach { it.applyStylesheets() }
+        huds.toList().forEach { it.applyStylesheets() }
     }
 }
 

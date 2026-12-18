@@ -318,7 +318,7 @@ in one stylesheet works in every screen. Weights map to the nearest face (400/50
 - **Sidebar + content:** `display: grid; grid-template-columns: 80px 1fr` (or `grid-template-areas`).
 - **Keyboard shortcut for the whole screen:** `useDocumentEvent("keydown") { e -> if ((e as KeyboardEvent).key == "r") refresh() }`.
 
-- **HUD overlay (since 0.12.7):** `val hud = WeaveUIHud(listOf("mymod:ui/hud.css"))`, `hud.render { div(className = "tracker") { +"Kills: $kills" } }` whenever the data changes, `hud.draw(ctx, x, y, scale)` every frame from a HUD render callback. Content is laid out at its own size (shrink-to-fit `.weaveui-hud` box), `hud.width`/`hud.height` = that size in GUI px at scale 1 (after the first draw). `item`/`img`/`player-head` work; no mouse/keyboard input (hit-test parts with `hud.bounds(".button")`); not counted in the metrics window. Create it after the game started, not during mod init.
+- **HUD overlay (since 0.12.7):** `val hud = WeaveUIHud(listOf("mymod:ui/hud.css"))`, `hud.render { div(className = "tracker") { +"Kills: $kills" } }` whenever the data changes, `hud.draw(ctx, x, y, scale)` every frame from a HUD render callback. Content is laid out at its own size (shrink-to-fit `.weaveui-hud` box), `hud.width`/`hud.height` = that size in GUI px at scale 1 (after the first draw). `item`/`img`/`player-head` work; no mouse/keyboard input (hit-test parts with `hud.bounds(".button")`); not counted in the metrics window. Resource reloads, `/weaveui reload` and CSS hot reload restyle every HUD that is not unmounted (since 0.14.2); call `hud.unmount()` when it is not needed anymore. Create it after the game started, not during mod init.
 
 ## 8. Development
 

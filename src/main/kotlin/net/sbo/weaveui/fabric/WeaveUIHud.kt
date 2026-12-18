@@ -39,6 +39,7 @@ class WeaveUIHud(private val stylesheets: List<String> = emptyList()) {
 
     init {
         WeaveUI.initDocument(root)
+        Stylesheets.watch(this)
     }
 
     /** Shows [content], replacing what was shown before (state of components that stay is kept). */
@@ -52,9 +53,16 @@ class WeaveUIHud(private val stylesheets: List<String> = emptyList()) {
         root.render(VProvider(TranslatorContext, Translator.current(), listOf(wrapped), null))
     }
 
-    /** Reloads the stylesheets, e.g. after a resource reload. */
+    /**
+     * Reloads the stylesheets. Resource reloads, `/weaveui reload` and hot reload already do this for every mounted
+     * HUD, so this is only needed when the CSS changed some other way.
+     */
     fun reloadStylesheets() {
         Stylesheets.invalidate()
+        applyStylesheets()
+    }
+
+    internal fun applyStylesheets() {
         root.document.setStylesheets(Stylesheets.loadAll(stylesheets))
     }
 
@@ -105,6 +113,9 @@ class WeaveUIHud(private val stylesheets: List<String> = emptyList()) {
         }
     }
 
-    /** Unmounts the content (runs effect cleanups). */
-    fun unmount() = root.document.unmount()
+    /** Unmounts the content (runs effect cleanups); stylesheet reloads skip it from then on. */
+    fun unmount() {
+        Stylesheets.unwatch(this)
+        root.document.unmount()
+    }
 }
