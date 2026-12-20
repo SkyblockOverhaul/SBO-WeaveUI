@@ -148,6 +148,13 @@ class ComputedStyle internal constructor(
     val content get() = values[Prop.CONTENT.ordinal] as Content
     val userSelect get() = values[Prop.USER_SELECT.ordinal] as UserSelect
     val objectFit get() = values[Prop.OBJECT_FIT.ordinal] as ObjectFit
+    val imageRendering get() = values[Prop.IMAGE_RENDERING.ordinal] as ImageRendering
+    /** `null` for `border-image-source: none`. */
+    val borderImageSource get() = values[Prop.BORDER_IMAGE_SOURCE.ordinal] as String?
+    val borderImageSlice get() = values[Prop.BORDER_IMAGE_SLICE.ordinal] as BorderImageSlice
+    val borderImageWidth get() = values[Prop.BORDER_IMAGE_WIDTH.ordinal] as ImageEdges
+    val borderImageOutset get() = values[Prop.BORDER_IMAGE_OUTSET.ordinal] as ImageEdges
+    val borderImageRepeat get() = values[Prop.BORDER_IMAGE_REPEAT.ordinal] as ImageRepeatXY
     /** Empty for `transform: none`. */
     @Suppress("UNCHECKED_CAST")
     val transform get() = values[Prop.TRANSFORM.ordinal] as List<TransformFn>
@@ -236,7 +243,8 @@ class ComputedStyle internal constructor(
         private val PAINT_ONLY = setOf(
             Prop.BACKGROUND_COLOR, Prop.BACKGROUND_IMAGE, Prop.BACKGROUND_SIZE, Prop.BACKGROUND_POSITION, Prop.BACKGROUND_REPEAT,
             Prop.BACKGROUND_ORIGIN, Prop.BACKGROUND_CLIP, Prop.OUTLINE_WIDTH, Prop.OUTLINE_STYLE, Prop.OUTLINE_COLOR, Prop.OUTLINE_OFFSET, Prop.COLOR, Prop.OPACITY, Prop.VISIBILITY, Prop.CURSOR,
-            Prop.POINTER_EVENTS, Prop.USER_SELECT, Prop.OBJECT_FIT, Prop.TEXT_DECORATION, Prop.TEXT_SHADOW, Prop.BOX_SHADOW, Prop.FILTER, Prop.Z_INDEX,
+            Prop.POINTER_EVENTS, Prop.USER_SELECT, Prop.OBJECT_FIT, Prop.IMAGE_RENDERING, Prop.BORDER_IMAGE_SOURCE, Prop.BORDER_IMAGE_SLICE,
+            Prop.BORDER_IMAGE_WIDTH, Prop.BORDER_IMAGE_OUTSET, Prop.BORDER_IMAGE_REPEAT, Prop.TEXT_DECORATION, Prop.TEXT_SHADOW, Prop.BOX_SHADOW, Prop.FILTER, Prop.Z_INDEX,
             Prop.BORDER_TOP_COLOR, Prop.BORDER_RIGHT_COLOR, Prop.BORDER_BOTTOM_COLOR, Prop.BORDER_LEFT_COLOR,
             Prop.BORDER_TOP_LEFT_RADIUS, Prop.BORDER_TOP_RIGHT_RADIUS, Prop.BORDER_BOTTOM_RIGHT_RADIUS, Prop.BORDER_BOTTOM_LEFT_RADIUS,
             Prop.SCROLLBAR_COLOR, Prop.CARET_COLOR, Prop.ACCENT_COLOR, Prop.TRANSFORM, Prop.TRANSFORM_ORIGIN,

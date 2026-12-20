@@ -367,6 +367,10 @@ class StyleEngine(sheets: List<Stylesheet> = emptyList()) {
                 }
             }
             is TransformParser.OriginValue -> TransformOrigin(resolveDim(v.x, fontSize, ctx), resolveDim(v.y, fontSize, ctx))
+            is Properties.EdgeSpec -> {
+                val e = v.sides.map { if (it is Length) ImageEdge.Px(toPx(it, fontSize, ctx)) else it as ImageEdge }
+                ImageEdges(e[0], e[1], e[2], e[3])
+            }
             else -> v
         }
 

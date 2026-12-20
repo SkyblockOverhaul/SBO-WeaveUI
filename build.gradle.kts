@@ -158,6 +158,7 @@ dependencies {
 tasks.named<Jar>("jar") {
     // The license requires its text to ship with every copy of a release.
     from(rootProject.file("LICENSE")) { rename { "LICENSE_weaveui" } }
+    from(rootProject.file("THIRD_PARTY_NOTICES")) { rename { "THIRD_PARTY_NOTICES_weaveui" } }
 }
 
 publishing {

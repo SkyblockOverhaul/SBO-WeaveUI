@@ -69,6 +69,9 @@ class DynamicImageTexture private constructor(val id: Identifier, label: String,
             return DynamicImageTexture(id, label, image, keepImage).also { live[id] = it }
         }
 
+        /** The texture registered under [id] by [register], or `null` for any other texture. */
+        fun get(id: Identifier): DynamicImageTexture? = live[id]
+
         /** Frees the texture registered under [id] by [register]; does nothing for an unknown id. */
         fun release(id: Identifier) {
             live.remove(id)?.close()

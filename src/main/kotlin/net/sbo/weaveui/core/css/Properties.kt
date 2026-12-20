@@ -124,6 +124,13 @@ enum class Prop(val css: String, val inherited: Boolean, val initial: Any?) {
     CONTENT("content", false, Content.None),
     USER_SELECT("user-select", false, UserSelect.AUTO),
     OBJECT_FIT("object-fit", false, ObjectFit.FILL),
+    IMAGE_RENDERING("image-rendering", true, ImageRendering.AUTO),
+    /** `null` = `none`, otherwise the `url()` source. */
+    BORDER_IMAGE_SOURCE("border-image-source", false, null),
+    BORDER_IMAGE_SLICE("border-image-slice", false, BorderImageSlice(ImageEdges.all(ImageEdge.Pct(100f)), false)),
+    BORDER_IMAGE_WIDTH("border-image-width", false, ImageEdges.all(ImageEdge.Factor(1f))),
+    BORDER_IMAGE_OUTSET("border-image-outset", false, ImageEdges.all(ImageEdge.Factor(0f))),
+    BORDER_IMAGE_REPEAT("border-image-repeat", false, ImageRepeatXY(ImageRepeat.STRETCH, ImageRepeat.STRETCH)),
     TRANSFORM("transform", false, emptyList<TransformFn>()),
     TRANSFORM_ORIGIN("transform-origin", false, TransformOrigin.CENTER),
 
@@ -250,6 +257,12 @@ object Properties {
         enumParser(Prop.CONTENT) { content(it) }
         enumParser(Prop.USER_SELECT) { single(it)?.let { v -> keyword<UserSelect>(v) } }
         enumParser(Prop.OBJECT_FIT) { single(it)?.let { v -> keyword<ObjectFit>(v) } }
+        enumParser(Prop.IMAGE_RENDERING) { single(it)?.let(::imageRendering) }
+        enumParser(Prop.BORDER_IMAGE_SOURCE) { single(it)?.let { v -> if (isIdent(v, "none")) NoImage else url(v) } }
+        enumParser(Prop.BORDER_IMAGE_SLICE) { borderImageSlice(words(it)) }
+        enumParser(Prop.BORDER_IMAGE_WIDTH) { imageEdges(words(it), auto = true, percent = true) }
+        enumParser(Prop.BORDER_IMAGE_OUTSET) { imageEdges(words(it), auto = false, percent = false) }
+        enumParser(Prop.BORDER_IMAGE_REPEAT) { imageRepeat(words(it)) }
         enumParser(Prop.TRANSFORM) { TransformParser.transform(it) }
         enumParser(Prop.TRANSFORM_ORIGIN) { TransformParser.origin(it) }
         enumParser(Prop.GRID_TEMPLATE_COLUMNS, Prop.GRID_TEMPLATE_ROWS) { GridParser.trackList(it) }
@@ -339,6 +352,7 @@ object Properties {
         // Part of the -webkit-line-clamp recipe; accepted so it doesn't warn, nothing to do.
         put("-webkit-box-orient") { v -> if (single(v)?.let { identIn(it, "vertical", "horizontal", "inline-axis", "block-axis") } != null) emptyList() else null }
         put("flex") { v -> flex(v) }
+        put("border-image") { v -> borderImage(v) }
         put("flex-flow") { v ->
             var dir: Any? = null; var wrap: Any? = null
             for (w in words(v)) {
@@ -435,6 +449,7 @@ object Properties {
         put("background", listOf(Prop.BACKGROUND_COLOR, Prop.BACKGROUND_IMAGE, Prop.BACKGROUND_SIZE, Prop.BACKGROUND_POSITION,
             Prop.BACKGROUND_REPEAT, Prop.BACKGROUND_ORIGIN, Prop.BACKGROUND_CLIP)); put("place-items", listOf(Prop.ALIGN_ITEMS, Prop.JUSTIFY_ITEMS))
         put("place-content", listOf(Prop.ALIGN_CONTENT, Prop.JUSTIFY_CONTENT))
+        put("border-image", listOf(Prop.BORDER_IMAGE_SOURCE, Prop.BORDER_IMAGE_SLICE, Prop.BORDER_IMAGE_WIDTH, Prop.BORDER_IMAGE_OUTSET, Prop.BORDER_IMAGE_REPEAT))
         put("grid-row", listOf(Prop.GRID_ROW_START, Prop.GRID_ROW_END)); put("grid-column", listOf(Prop.GRID_COLUMN_START, Prop.GRID_COLUMN_END))
         put("grid-area", listOf(Prop.GRID_ROW_START, Prop.GRID_COLUMN_START, Prop.GRID_ROW_END, Prop.GRID_COLUMN_END))
         put("grid-gap", listOf(Prop.ROW_GAP, Prop.COLUMN_GAP)); put("grid-row-gap", listOf(Prop.ROW_GAP)); put("grid-column-gap", listOf(Prop.COLUMN_GAP))
@@ -769,6 +784,94 @@ object Properties {
 
     data class BoxShadowValue(val x: Length, val y: Length, val blur: Length?, val spread: Length?, val color: Any, val inset: Boolean)
     data class BoxShadowList(val shadows: List<BoxShadowValue>)
+
+    // ---- images ------------------------------------------------------------------------------------------------
+
+    private fun imageRendering(v: ComponentValue): ImageRendering? = when {
+        isIdent(v, "auto") -> ImageRendering.AUTO
+        isIdent(v, "smooth") || isIdent(v, "high-quality") -> ImageRendering.SMOOTH
+        isIdent(v, "pixelated") || isIdent(v, "crisp-edges") -> ImageRendering.PIXELATED
+        else -> null
+    }
+
+    /** Specified `border-image-width` or `border-image-outset` with lengths that still need resolving ([ImageEdge] or [Length] per side). */
+    data class EdgeSpec(val sides: List<Any>)
+
+    /** One to four values to four sides in CSS order. */
+    private fun <T> sides(parsed: List<T>): List<T>? = when (parsed.size) {
+        1 -> listOf(parsed[0], parsed[0], parsed[0], parsed[0])
+        2 -> listOf(parsed[0], parsed[1], parsed[0], parsed[1])
+        3 -> listOf(parsed[0], parsed[1], parsed[2], parsed[1])
+        4 -> parsed
+        else -> null
+    }
+
+    private fun edge(v: ComponentValue, auto: Boolean, percent: Boolean, lengths: Boolean): Any? {
+        val t = tok(v)
+        return when {
+            auto && isIdent(v, "auto") -> ImageEdge.Auto
+            t?.type == TokenType.NUMBER -> t.number.toFloat().takeIf { it >= 0f }?.let { ImageEdge.Factor(it) }
+            t?.type == TokenType.PERCENTAGE -> if (percent) t.number.toFloat().takeIf { it >= 0f }?.let { ImageEdge.Pct(it) } else null
+            lengths -> length(v)?.takeIf { !it.isPercent && (it.isCalc || it.value >= 0f) }
+            else -> null
+        }
+    }
+
+    private fun imageEdges(w: List<ComponentValue>, auto: Boolean, percent: Boolean): Any? {
+        val parsed = sides(w.map { edge(it, auto, percent, lengths = true) ?: return null }) ?: return null
+        return if (parsed.all { it is ImageEdge }) ImageEdges(parsed[0] as ImageEdge, parsed[1] as ImageEdge, parsed[2] as ImageEdge, parsed[3] as ImageEdge)
+        else EdgeSpec(parsed)
+    }
+
+    /** `border-image-slice`: one to four numbers or percentages and an optional `fill` before or after them. */
+    private fun borderImageSlice(w: List<ComponentValue>): BorderImageSlice? {
+        val fill = w.count { isIdent(it, "fill") }
+        if (fill > 1 || fill == 1 && !isIdent(w.first(), "fill") && !isIdent(w.last(), "fill")) return null
+        val values = w.filter { !isIdent(it, "fill") }.map { edge(it, auto = false, percent = true, lengths = false) as? ImageEdge ?: return null }
+        val s = sides(values) ?: return null
+        return BorderImageSlice(ImageEdges(s[0], s[1], s[2], s[3]), fill == 1)
+    }
+
+    private fun imageRepeat(w: List<ComponentValue>): ImageRepeatXY? {
+        val r = w.map { keyword<ImageRepeat>(it) ?: return null }
+        return when (r.size) {
+            1 -> ImageRepeatXY(r[0], r[0])
+            2 -> ImageRepeatXY(r[0], r[1])
+            else -> null
+        }
+    }
+
+    /**
+     * `border-image: <source> || <slice> [/ <width> [/ <outset>]] || <repeat>`. Omitted parts reset to their initial values.
+     * Source and repeat words are recognized anywhere. All other words belong to the slice, width or outset group by slashes.
+     */
+    private fun borderImage(values: Values): List<Pair<Prop, Any>>? {
+        var source: Any? = null
+        val repeats = ArrayList<ComponentValue>()
+        val groups = arrayListOf(ArrayList<ComponentValue>())
+        for (w in words(values)) {
+            when {
+                tok(w)?.isDelim('/') == true -> if (groups.size < 3) groups.add(ArrayList()) else return null
+                source == null && isIdent(w, "none") -> source = NoImage
+                source == null && url(w) != null -> source = url(w)
+                keyword<ImageRepeat>(w) != null -> repeats += w
+                else -> groups.last().add(w)
+            }
+        }
+        if (groups.size > 1 && groups[0].isEmpty()) return null
+        val slice: Any = if (groups[0].isEmpty()) Prop.BORDER_IMAGE_SLICE.initial as BorderImageSlice else borderImageSlice(groups[0]) ?: return null
+        val width = groups.getOrNull(1)?.takeIf { it.isNotEmpty() }?.let { imageEdges(it, auto = true, percent = true) ?: return null }
+        if (groups.size == 2 && groups[1].isEmpty()) return null
+        val outset = groups.getOrNull(2)?.let { if (it.isEmpty()) return null else imageEdges(it, auto = false, percent = false) ?: return null }
+        val repeat: Any = if (repeats.isEmpty()) Prop.BORDER_IMAGE_REPEAT.initial as ImageRepeatXY else imageRepeat(repeats) ?: return null
+        return listOf(
+            Prop.BORDER_IMAGE_SOURCE to (source ?: NoImage),
+            Prop.BORDER_IMAGE_SLICE to slice,
+            Prop.BORDER_IMAGE_WIDTH to (width ?: Prop.BORDER_IMAGE_WIDTH.initial as ImageEdges),
+            Prop.BORDER_IMAGE_OUTSET to (outset ?: Prop.BORDER_IMAGE_OUTSET.initial as ImageEdges),
+            Prop.BORDER_IMAGE_REPEAT to repeat,
+        )
+    }
 
     private fun fourSides(values: Values, props: List<Prop>, parse: (ComponentValue) -> Any?): List<Pair<Prop, Any>>? {
         val parsed = words(values).map { parse(it) ?: return null }

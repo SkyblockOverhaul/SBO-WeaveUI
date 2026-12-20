@@ -23,11 +23,14 @@ import javax.imageio.ImageIO
 import kotlin.math.ceil
 
 /**
- * Resolves `<img src>` / `background-image: url()` sources to textures.
+ * Resolves `<img src>` / `background-image: url()` / `border-image-source` sources to textures.
  * - `modid:path/file.png` → the resource's texture (loaded by Minecraft's TextureManager)
  * - `modid:path/file.svg` → rasterized with JSVG at the exact on-screen pixel size (cached per size); `currentColor`
  *   in the SVG is the element's CSS `color` (see [SvgColor])
  * - `modid:path/file.gif` → decoded into composited frames (one texture each); animated GIFs play on their own clock
+ * - `modid:path/file.jpg`, `.jpeg`, `.bmp`, `.tga`, `.apng`, `.webp` → decoded by [RasterDecoder] off the render thread
+ * - `file:<folder>/<path>` → a file in a folder registered with [addFolder]. PNG (also APNG), JPEG, BMP, GIF, TGA and SVG.
+ *   The format comes from the file content. Call [invalidate] or [invalidateFolder] when files change on disk.
  */
 object Images {
     class Entry(
@@ -36,18 +39,19 @@ object Images {
         override val height: Float,
         val svg: SVGDocument?,
         val pngId: Identifier?,
-        val gif: AnimatedGif? = null,
+        /** Decoded frames of a GIF, APNG or any file image. A still image has one frame. */
+        val animation: Animation? = null,
         /** SVG source, kept only when it uses `currentColor` (it is parsed again for each color). */
         val svgSource: String? = null,
     ) : ReplacedContent
 
     /**
-     * A GIF decoded on a background thread (decoding big GIFs takes long enough to freeze the game). Until it is ready
+     * A raster image decoded on a background thread (decoding big images takes long enough to freeze the game). Until it is ready
      * nothing is drawn, like a loading image in a browser. Each frame is uploaded to the GPU when it is first shown,
-     * so the uploads are spread over the first play. All `<img>`s showing the same GIF play in sync from the moment it
-     * was ready (like browsers do for one image resource).
+     * so the uploads are spread over the first play. All `<img>`s showing the same animation play in sync from the moment it
+     * was ready (like browsers do for one image resource). A still image is an animation with one frame.
      */
-    class AnimatedGif internal constructor(private val src: String, private val pending: CompletableFuture<Frames>) {
+    class Animation internal constructor(private val src: String, private val pending: CompletableFuture<Frames>) {
         /** Decoded frames as native images, built off-thread; an entry becomes `null` once uploaded. */
         internal class Frames(val timing: GifDecoder.Timing, val width: Int, val height: Int, val images: Array<NativeImage?>)
 
@@ -75,8 +79,8 @@ object Images {
             textures[i]?.let { return it }
             val native = f.images[i] ?: return null
             f.images[i] = null // the texture owns the pixels from now on
-            val id = Identifier.fromNamespaceAndPath("weaveui", "dynamic/gif_${serial}_$i")
-            DynamicImageTexture.register(id, "WeaveUI GIF $id", native)
+            val id = Identifier.fromNamespaceAndPath("weaveui", "dynamic/anim_${serial}_$i")
+            DynamicImageTexture.register(id, "WeaveUI image $id", native)
             return Texture(id, f.width, f.height).also { textures[i] = it }
         }
 
@@ -135,7 +139,111 @@ object Images {
     /** Metadata of [src] (natural size), or `null` if it can't be loaded. Cached. */
     fun entry(src: String): Entry? = entries.getOrPut(src) { load(src) }
 
+    /** Prefix of sources that name a file in a registered folder: `file:<folder>/<path>`. */
+    const val FILE = "file:"
+
+    /** File name extensions WeaveUI can load from a folder (lower case, SVG included). Handy for a file picker filter. */
+    val EXTENSIONS: Set<String> get() = RasterDecoder.EXTENSIONS
+
+    /** Files bigger than this are refused, so one file can never take the game memory. */
+    const val MAX_FILE_BYTES = 32L * 1024 * 1024
+
+    private val folders = HashMap<String, java.nio.file.Path>()
+
+    /** Changes with every [invalidate] or [invalidateFolder]. A UI can key cached views on it to repaint. */
+    var revision = 0
+        private set
+
+    /**
+     * Registers [dir] under [name], so `file:<name>/<path>` loads `<dir>/<path>`. Paths that leave [dir] are refused.
+     * Registering the same name again replaces the folder and drops its cached images.
+     */
+    fun addFolder(name: String, dir: java.nio.file.Path) {
+        require(name.isNotEmpty() && '/' !in name && ':' !in name) { "invalid folder name '$name'" }
+        folders[name] = dir.toAbsolutePath().normalize()
+        invalidateFolder(name)
+    }
+
+    /** The source string of [path] inside the folder [name]. */
+    fun fileSrc(name: String, path: String) = "$FILE$name/${path.replace('\\', '/')}"
+
+    /** Drops everything cached for [src] (metadata, frames, rasters, filtered copies), so its next use loads it again. */
+    fun invalidate(src: String) {
+        entries.remove(src)?.animation?.dispose()
+        val svgPrefix = "$src@"
+        val coloredPrefix = "$src#"
+        svgTextures.keys.filter { it.startsWith(svgPrefix) || it.startsWith(coloredPrefix) }.forEach { k ->
+            svgTextures.remove(k)?.let { DynamicImageTexture.release(it.id) }
+        }
+        coloredSvgs.keys.removeIf { it.startsWith(coloredPrefix) }
+        filteredTextures.keys.filter { it.src == src }.forEach { k -> filteredTextures.remove(k)?.let { DynamicImageTexture.release(it.id) } }
+        resourceCopies.remove(src)?.let { DynamicImageTexture.release(it.id) }
+        pngPixels.remove(src)
+        revision++
+    }
+
+    /** [invalidate] for every loaded image of the folder [name]. */
+    fun invalidateFolder(name: String) {
+        val prefix = "$FILE$name/"
+        val loaded = HashSet<String>()
+        entries.keys.filterTo(loaded) { it.startsWith(prefix) }
+        svgTextures.keys.forEach { k -> if (k.startsWith(prefix)) loaded += k.substringBeforeLast('@').substringBefore('#') }
+        filteredTextures.keys.forEach { k -> if (k.src.startsWith(prefix)) loaded += k.src }
+        loaded.forEach(::invalidate)
+        revision++
+    }
+
+    /** The file behind a `file:` source, or `null` when the folder is unknown or the path leaves it. */
+    fun file(src: String): java.nio.file.Path? {
+        if (!src.startsWith(FILE)) return null
+        val rest = src.substring(FILE.length)
+        val slash = rest.indexOf('/')
+        if (slash <= 0) return null
+        val root = folders[rest.substring(0, slash)] ?: return null
+        val path = root.resolve(rest.substring(slash + 1)).normalize()
+        return path.takeIf { it.startsWith(root) && it != root }
+    }
+
+    private fun loadFile(src: String): Entry? {
+        val path = file(src) ?: run {
+            Log.warnOnce("WeaveUI: image '$src' is outside every registered folder")
+            return null
+        }
+        return try {
+            if (!java.nio.file.Files.isRegularFile(path)) {
+                Log.warnOnce("WeaveUI: image '$src' not found ($path)")
+                return null
+            }
+            require(java.nio.file.Files.size(path) <= MAX_FILE_BYTES) { "file larger than ${MAX_FILE_BYTES / 1024 / 1024} MB" }
+            val bytes = java.nio.file.Files.readAllBytes(path)
+            val name = path.fileName.toString()
+            if (name.endsWith(".svg", ignoreCase = true)) svgEntry(src, bytes.toString(Charsets.UTF_8)) else rasterEntry(src, bytes, name)
+        } catch (e: Exception) {
+            Log.warnOnce("WeaveUI: failed to load image '$src': $e")
+            null
+        }
+    }
+
+    private fun svgEntry(src: String, source: String): Entry {
+        val doc = parseSvg(source) ?: throw IllegalArgumentException("not a valid SVG")
+        val size = doc.size()
+        return Entry(src, size.width, size.height, doc, null, svgSource = source.takeIf { SvgColor.usesCurrentColor(it) })
+    }
+
+    /** Reads the size from the header and decodes the frames in the background. Without a size in the header it decodes now. */
+    private fun rasterEntry(src: String, bytes: ByteArray, name: String): Entry {
+        val format = RasterDecoder.sniff(bytes, name) ?: throw IllegalArgumentException("unknown image format")
+        val decode = { decodeFrames(src, bytes, format) }
+        val size = RasterDecoder.size(bytes, format)
+        if (size == null) {
+            val frames = decode()
+            return Entry(src, frames.width.toFloat(), frames.height.toFloat(), null, null, Animation(src, CompletableFuture.completedFuture(frames)))
+        }
+        return Entry(src, size.first.toFloat(), size.second.toFloat(), null, null, Animation(src, CompletableFuture.supplyAsync(decode, decoder)))
+    }
+
     private fun load(src: String): Entry? {
+        if (src.startsWith(FILE)) return loadFile(src)
         val id = Identifier.tryParse(src) ?: run {
             Log.warnOnce("WeaveUI: invalid image src '$src' (expected 'modid:path/file.png', '.svg' or '.gif')")
             return null
@@ -147,21 +255,10 @@ object Images {
         }
         return try {
             if (id.path.endsWith(".svg", ignoreCase = true)) {
-                val source = resource.get().open().use { it.readAllBytes() }.toString(Charsets.UTF_8)
-                val doc = parseSvg(source) ?: throw IllegalArgumentException("not a valid SVG")
-                val size = doc.size()
-                Entry(src, size.width, size.height, doc, null, svgSource = source.takeIf { SvgColor.usesCurrentColor(it) })
-            } else if (id.path.endsWith(".gif", ignoreCase = true)) {
-                // Only the header is read here (the natural size for layout); the frames are decoded in the background.
-                val bytes = resource.get().open().use { it.readAllBytes() }
-                val decode = { decodeFrames(src, bytes) }
-                val size = GifDecoder.screenSize(bytes)
-                if (size == null) {
-                    val frames = decode() // no size in the header: decode now to know it
-                    Entry(src, frames.width.toFloat(), frames.height.toFloat(), null, null, AnimatedGif(src, CompletableFuture.completedFuture(frames)))
-                } else {
-                    Entry(src, size.first.toFloat(), size.second.toFloat(), null, null, AnimatedGif(src, CompletableFuture.supplyAsync(decode, decoder)))
-                }
+                svgEntry(src, resource.get().open().use { it.readAllBytes() }.toString(Charsets.UTF_8))
+            } else if (!id.path.endsWith(".png", ignoreCase = true)) {
+                // GIF, APNG, JPEG, BMP and TGA: only the header is read here (the natural size for layout); the frames are decoded in the background.
+                rasterEntry(src, resource.get().open().use { it.readAllBytes() }, id.path)
             } else {
                 // Read the PNG header for the natural size; the texture itself is loaded lazily by the TextureManager.
                 val (w, h) = resource.get().open().use { pngSize(DataInputStream(it)) }
@@ -173,31 +270,31 @@ object Images {
         }
     }
 
-    /** Decodes a GIF and copies its frames into native images (no GPU work, so it can run on any thread). */
-    private fun decodeFrames(src: String, bytes: ByteArray): AnimatedGif.Frames {
-        val gif = GifDecoder.decode(ByteArrayInputStream(bytes)) { kept ->
-            Log.warnOnce("WeaveUI: GIF '$src' is too large, only its first $kept frames are shown")
+    /** Decodes an image and copies its frames into native images (no GPU work, so it can run on any thread). */
+    private fun decodeFrames(src: String, bytes: ByteArray, format: RasterDecoder.Format): Animation.Frames {
+        val decoded = RasterDecoder.decode(bytes, format) { kept ->
+            Log.warnOnce("WeaveUI: image '$src' is too large, only its first $kept frames are shown")
         }
-        val w = gif.width
-        val h = gif.height
-        val images = arrayOfNulls<NativeImage>(gif.frames.size)
+        val w = decoded.width
+        val h = decoded.height
+        val images = arrayOfNulls<NativeImage>(decoded.frames.size)
         try {
-            gif.frames.forEachIndexed { i, f ->
+            decoded.frames.forEachIndexed { i, argb ->
                 val native = NativeImage(w, h, false)
                 images[i] = native
-                for (y in 0 until h) for (x in 0 until w) native.setPixel(x, y, f.argb[y * w + x])
+                for (y in 0 until h) for (x in 0 until w) native.setPixel(x, y, argb[y * w + x])
             }
         } catch (e: Throwable) {
             images.forEach { it?.close() }
             throw e
         }
-        return AnimatedGif.Frames(gif.timing, w, h, images)
+        return Animation.Frames(decoded.timing, w, h, images)
     }
 
     private fun pngSize(input: DataInputStream): Pair<Int, Int> {
         val sig = ByteArray(8)
         input.readFully(sig)
-        require(sig[1] == 'P'.code.toByte() && sig[2] == 'N'.code.toByte() && sig[3] == 'G'.code.toByte()) { "only PNG, SVG and GIF images are supported" }
+        require(sig[1] == 'P'.code.toByte() && sig[2] == 'N'.code.toByte() && sig[3] == 'G'.code.toByte()) { "not a PNG file" }
         input.readInt() // IHDR length
         input.readInt() // "IHDR"
         return input.readInt() to input.readInt()
@@ -220,10 +317,27 @@ object Images {
         return doc
     }
 
+    private val resourceCopies = HashMap<String, Texture>()
+
+    /**
+     * Like [texture], but always a texture WeaveUI uploaded itself ([DynamicImageTexture]), so it can be sampled linearly
+     * and drawn as many quads in one batch. Resource PNGs are read once more into an own copy (cached per source).
+     */
+    fun ownTexture(entry: Entry, pixelWidth: Int, pixelHeight: Int, color: Int): Texture? {
+        val png = entry.pngId ?: return texture(entry, pixelWidth, pixelHeight, color)
+        resourceCopies[entry.src]?.let { return it }
+        val px = pngPixels(png) ?: return null
+        val tex = upload(px.argb, px.width, px.height, "copy_${copyCounter++}", "WeaveUI image copy")
+        resourceCopies[entry.src] = tex
+        return tex
+    }
+
+    private var copyCounter = 0
+
     /** Texture to draw [entry] at [pixelWidth]×[pixelHeight] physical pixels; [color] is `currentColor` for SVGs. */
     fun texture(entry: Entry, pixelWidth: Int, pixelHeight: Int, color: Int): Texture? {
         entry.pngId?.let { return Texture(it, entry.width.toInt(), entry.height.toInt()) }
-        entry.gif?.let { return it.frame() }
+        entry.animation?.let { return it.frame() }
         val plain = entry.svg ?: return null
         val w = pixelWidth.coerceIn(1, 4096)
         val h = pixelHeight.coerceIn(1, 4096)
@@ -279,10 +393,10 @@ object Images {
     /**
      * [entry] with CSS `filter` operations applied to its pixels, drawn at [pixelWidth]x[pixelHeight] physical pixels.
      * Color-only filters on PNGs keep the natural size (pixel art stays crisp); blurs and silhouettes work at the
-     * on-screen size (PNGs are scaled up nearest-neighbour first). Animated GIFs aren't filtered (`null`).
+     * on-screen size (PNGs are scaled up nearest-neighbour first). Decoded raster images (GIF, APNG, files) are not filtered (`null`).
      */
     fun filtered(entry: Entry, pixelWidth: Int, pixelHeight: Int, color: Int, ops: List<ImageOp>): Texture? {
-        if (entry.gif != null) return null
+        if (entry.animation != null) return null
         val natural = entry.pngId != null && !ImageFilters.needsResolution(ops)
         val w = if (natural) entry.width.toInt() else pixelWidth.coerceIn(1, 2048)
         val h = if (natural) entry.height.toInt() else pixelHeight.coerceIn(1, 2048)
@@ -333,7 +447,7 @@ object Images {
 
     /** Drops cached metadata (e.g. after a resource reload). */
     fun clear() {
-        entries.values.forEach { e -> e?.gif?.dispose() }
+        entries.values.forEach { e -> e?.animation?.dispose() }
         entries.clear()
         svgTextures.values.forEach { DynamicImageTexture.release(it.id) }
         svgTextures.clear()
@@ -341,5 +455,8 @@ object Images {
         filteredTextures.values.forEach { DynamicImageTexture.release(it.id) }
         filteredTextures.clear()
         pngPixels.clear()
+        resourceCopies.values.forEach { DynamicImageTexture.release(it.id) }
+        resourceCopies.clear()
+        revision++
     }
 }

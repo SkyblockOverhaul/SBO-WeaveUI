@@ -122,6 +122,43 @@ sealed interface ContentPart {
 }
 enum class FontStyle { NORMAL, ITALIC }
 enum class ObjectFit { FILL, CONTAIN, COVER, NONE, SCALE_DOWN }
+
+/**
+ * `image-rendering`. [AUTO] keeps WeaveUI's default: textures are sampled nearest like Minecraft textures, so pixel art stays crisp.
+ * [SMOOTH] (also `high-quality`) samples linearly. [PIXELATED] (also `crisp-edges`) always samples nearest.
+ * Linear sampling works on images WeaveUI uploads itself (files, GIF and APNG frames, SVG rasters). Resource PNGs stay nearest.
+ */
+enum class ImageRendering { AUTO, SMOOTH, PIXELATED }
+
+/** `border-image-repeat` of one axis. */
+enum class ImageRepeat { STRETCH, REPEAT, ROUND, SPACE }
+
+/** One side of `border-image-slice`, `border-image-width` or `border-image-outset`. */
+sealed interface ImageEdge {
+    /** A length in GUI px. */
+    data class Px(val px: Float) : ImageEdge
+    /** A percentage: of the image size for a slice, of the border image area for a width. */
+    data class Pct(val pct: Float) : ImageEdge
+    /** A plain number: image px for a slice, a multiple of the border width for a width or an outset. */
+    data class Factor(val factor: Float) : ImageEdge
+    /** `auto` width: the slice size of the image. */
+    data object Auto : ImageEdge
+}
+
+/** Four [ImageEdge]s in CSS order. */
+data class ImageEdges(val top: ImageEdge, val right: ImageEdge, val bottom: ImageEdge, val left: ImageEdge) {
+    operator fun get(i: Int) = when (i) { 0 -> top; 1 -> right; 2 -> bottom; else -> left }
+
+    companion object {
+        fun all(e: ImageEdge) = ImageEdges(e, e, e, e)
+    }
+}
+
+/** `border-image-slice`: the four cut lines into the image and whether the middle part is drawn (`fill`). */
+data class BorderImageSlice(val edges: ImageEdges, val fill: Boolean)
+
+/** `border-image-repeat` of both axes. */
+data class ImageRepeatXY(val x: ImageRepeat, val y: ImageRepeat)
 enum class Cursor { AUTO, DEFAULT, POINTER, TEXT, NOT_ALLOWED, CROSSHAIR, MOVE, NS_RESIZE, EW_RESIZE, ROW_RESIZE, COL_RESIZE, GRAB, GRABBING, NONE }
 enum class UserSelect { AUTO, NONE, TEXT }
 

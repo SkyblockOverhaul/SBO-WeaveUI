@@ -7,6 +7,8 @@ import net.sbo.weaveui.core.css.BoxShadow
 import net.sbo.weaveui.core.css.Colors
 import net.sbo.weaveui.core.css.ComputedStyle
 import net.sbo.weaveui.core.css.Display
+import net.sbo.weaveui.core.css.ImageEdge
+import net.sbo.weaveui.core.css.ImageRendering
 import net.sbo.weaveui.core.css.PointerEvents
 import net.sbo.weaveui.core.css.Position
 import net.sbo.weaveui.core.css.Visibility
@@ -274,7 +276,7 @@ class Painter(private val measurer: TextMeasurer) {
         if (el.replaced != null) {
             val c = xf.map(Rect(layout.x + b.contentX, layout.y + b.contentY, b.contentWidth, b.contentHeight))
             val src = el.getAttribute("src") as? String
-            if (src != null) emit(PaintCommand.Image(c.x, c.y, c.width, c.height, src, s.objectFit, alpha, radii, s.color))
+            if (src != null) emit(PaintCommand.Image(c.x, c.y, c.width, c.height, src, s.objectFit, alpha, radii, s.color, smooth = smooth(s)))
             else emit(PaintCommand.Replaced(el, c.x, c.y, c.width, c.height, alpha))
         }
     }
@@ -288,9 +290,11 @@ class Painter(private val measurer: TextMeasurer) {
         )
         // Dashed/dotted sides are drawn on their own after the box; the background reaches under them (border-box).
         val styles = arrayOf(s.borderTopStyle, s.borderRightStyle, s.borderBottomStyle, s.borderLeftStyle)
-        val broken = BooleanArray(4) { borders[it] > 0f && (styles[it] == BorderStyle.DASHED || styles[it] == BorderStyle.DOTTED) }
+        // A border image that loaded replaces the border styles, like CSS. Borders still take their space.
+        val image = s.borderImageSource?.let { src -> imageSize(src)?.let { src to it } }
+        val broken = BooleanArray(4) { image == null && borders[it] > 0f && (styles[it] == BorderStyle.DASHED || styles[it] == BorderStyle.DOTTED) }
         val anyBroken = broken.any { it }
-        val solid = if (anyBroken) FloatArray(4) { if (broken[it]) 0f else borders[it] } else borders
+        val solid = if (image != null) FloatArray(4) else if (anyBroken) FloatArray(4) { if (broken[it]) 0f else borders[it] } else borders
         val hasBorder = solid.any { it > 0f }
         val shadows = s.boxShadow
         // Outer shadows go under the box; the first shadow in the list is on top, so paint the list backwards.
@@ -310,6 +314,7 @@ class Painter(private val measurer: TextMeasurer) {
             if (hasBorder) emit(PaintCommand.Box(r.x, r.y, r.width, r.height, Colors.TRANSPARENT, radii, solid, borderColors))
         }
         if (anyBroken) emitBrokenBorders(r, borders, borderColors, styles, broken, radii)
+        if (image != null) emitBorderImage(s, image.first, image.second, r, borders, alpha, xf)
         // Inset shadows sit inside the padding box, above the background (the border doesn't overlap them).
         if (shadows.any { it.inset }) {
             val pad = Rect(r.x + borders[3], r.y + borders[0], r.width - borders[1] - borders[3], r.height - borders[0] - borders[2])
@@ -322,6 +327,56 @@ class Painter(private val measurer: TextMeasurer) {
     }
 
     private fun <T> pick(list: List<T>, i: Int): T? = if (list.isEmpty()) null else list[i % list.size]
+
+    private fun smooth(s: ComputedStyle) = s.imageRendering == ImageRendering.SMOOTH
+
+    /**
+     * `border-image` over the border box [r] (mapped through [xf]), grown by `border-image-outset`.
+     * Slices are resolved to image px against the [natural] size. Widths become screen px: a number multiplies the border width,
+     * a percentage takes the area size and `auto` takes the slice. Widths that overlap are scaled down together like CSS.
+     */
+    private fun emitBorderImage(s: ComputedStyle, src: String, natural: Pair<Float, Float>, r: Rect, borders: FloatArray, alpha: Float, xf: Transform2D) {
+        val (nw, nh) = natural
+        if (nw <= 0f || nh <= 0f) return
+        val bx = kotlin.math.abs(xf.sx)
+        val by = kotlin.math.abs(xf.sy)
+        val slice = s.borderImageSlice
+        val slices = FloatArray(4) { i ->
+            val dim = if (i % 2 == 0) nh else nw
+            when (val e = slice.edges[i]) {
+                is ImageEdge.Factor -> e.factor
+                is ImageEdge.Pct -> e.pct / 100f * dim
+                is ImageEdge.Px -> e.px
+                ImageEdge.Auto -> dim
+            }.coerceIn(0f, dim)
+        }
+        val outset = s.borderImageOutset
+        val grow = FloatArray(4) { i ->
+            val scale = if (i % 2 == 0) by else bx
+            when (val e = outset[i]) {
+                is ImageEdge.Factor -> e.factor * borders[i]
+                is ImageEdge.Px -> e.px * scale
+                else -> 0f
+            }
+        }
+        val area = Rect(r.x - grow[3], r.y - grow[0], r.width + grow[1] + grow[3], r.height + grow[0] + grow[2])
+        if (area.width <= 0f || area.height <= 0f) return
+        val edges = s.borderImageWidth
+        val widths = FloatArray(4) { i ->
+            val vertical = i % 2 == 0
+            val scale = if (vertical) by else bx
+            when (val e = edges[i]) {
+                is ImageEdge.Factor -> e.factor * borders[i]
+                is ImageEdge.Px -> e.px * scale
+                is ImageEdge.Pct -> e.pct / 100f * if (vertical) area.height else area.width
+                ImageEdge.Auto -> slices[i] * scale
+            }
+        }
+        val fit = minOf(1f, area.width / maxOf(widths[1] + widths[3], 0.001f), area.height / maxOf(widths[0] + widths[2], 0.001f))
+        if (fit < 1f) for (i in 0..3) widths[i] *= fit
+        val repeat = s.borderImageRepeat
+        emit(PaintCommand.BorderImage(area.x, area.y, area.width, area.height, src, slices, widths, slice.fill, repeat.x, repeat.y, alpha, s.color, smooth(s)))
+    }
 
     /** The border, padding or content box of the border box [r], with the matching inner corner radii. */
     private fun backgroundBox(box: BgBox, r: Rect, borders: FloatArray, pads: FloatArray, radii: FloatArray): Pair<Rect, FloatArray> {
@@ -349,7 +404,7 @@ class Painter(private val measurer: TextMeasurer) {
         if (size == null && position == null && repeat == null) {
             when (layer) {
                 is BackgroundLayer.Url ->
-                    emit(PaintCommand.Image(clip.x, clip.y, clip.width, clip.height, layer.src, net.sbo.weaveui.core.css.ObjectFit.FILL, alpha, clipRadii, s.color))
+                    emit(PaintCommand.Image(clip.x, clip.y, clip.width, clip.height, layer.src, net.sbo.weaveui.core.css.ObjectFit.FILL, alpha, clipRadii, s.color, smooth = smooth(s)))
                 is BackgroundLayer.Gradient ->
                     emit(PaintCommand.Gradient(clip.x, clip.y, clip.width, clip.height, GradientMesh.cached(layer, clip.width, clip.height, alpha), clipRadii))
             }
@@ -366,9 +421,12 @@ class Painter(private val measurer: TextMeasurer) {
         val needsClip = tiles.any { it.x < clip.x - eps || it.y < clip.y - eps || it.right > clip.right + eps || it.bottom > clip.bottom + eps }
         if (needsClip) emit(PaintCommand.PushClip(pose?.map(clip) ?: clip))
         val none = FloatArray(4)
+        val rounded = clipRadii.any { it > 0f }
         for (t in tiles) when (layer) {
-            is BackgroundLayer.Url ->
-                emit(PaintCommand.Image(t.x, t.y, t.width, t.height, layer.src, net.sbo.weaveui.core.css.ObjectFit.FILL, alpha, none, s.color))
+            is BackgroundLayer.Url -> emit(PaintCommand.Image(
+                t.x, t.y, t.width, t.height, layer.src, net.sbo.weaveui.core.css.ObjectFit.FILL, alpha, if (rounded) clipRadii else none, s.color,
+                smooth = smooth(s), round = if (rounded) clip else null,
+            ))
             is BackgroundLayer.Gradient ->
                 emit(PaintCommand.Gradient(t.x, t.y, t.width, t.height, GradientMesh.cached(layer, t.width, t.height, alpha), none))
         }

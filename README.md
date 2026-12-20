@@ -51,7 +51,7 @@ UIs can be written quickly and correctly. Differences from the web are documente
 - **Rendering:** own anti-aliased SDF shader for `border-radius`, borders and blurred `box-shadow`s, CSS `filter` (color functions, `blur()`, `drop-shadow()`), exact `linear-gradient`/`radial-gradient`/`conic-gradient`
   (also repeating) backgrounds (multiple layers), **TTF text** (Inter bundled; FreeType,
   pixel-exact at every GUI scale) with wrapping, ellipsis and Minecraft `§` codes, the vanilla font via
-  `font-family: minecraft`, PNG, **SVG** and animated **GIF** images, item icons, opacity.
+  `font-family: minecraft`, PNG, APNG, JPEG, BMP, TGA, WebP, **SVG** and animated **GIF** images (from resources or files), 9-slice `border-image`, item icons, opacity.
 - **Events like the DOM:** click/dblclick/contextmenu, mouse enter/leave/move, wheel, keys, focus/blur, bubbling,
   `stopPropagation()`, `preventDefault()`, Tab navigation, `document`-level listeners.
 - **Controls:** text/password/number inputs (caret, selection, clipboard), checkbox, switch, slider, range slider, number field, radio/segmented buttons, chips, tabs, multi-line textarea,

@@ -41,6 +41,34 @@ object FontManager : TextMeasurer {
         forgetLastStyle()
     }
 
+    /** Font files outside the resources start with this prefix in their location. */
+    private const val FILE = "file:"
+
+    /** Files above this size are not loaded. */
+    const val MAX_FILE_BYTES = 16L * 1024 * 1024
+
+    /**
+     * Registers a TTF/OTF file on disk as [family] for every weight and both styles, for fonts users drop into a folder.
+     * Registering the same path again after the file changed loads it again. The old face stays open for text laid out with it.
+     */
+    fun registerFile(family: String, path: java.nio.file.Path) {
+        val location = FILE + path.toAbsolutePath().normalize()
+        loaded.remove(location)
+        register(family, 1, 1000, false, location)
+    }
+
+    /**
+     * Forgets [family]. Text that used it falls back to the default font on its next layout.
+     * Its faces stay open, text laid out before may still draw with them.
+     */
+    fun unregister(family: String) {
+        val removed = families.remove(family.lowercase()) ?: return
+        for (location in removed.faces.values) loaded.remove(location)
+        widthCache.clear()
+        fontCache.clear()
+        forgetLastStyle()
+    }
+
     /**
      * `@font-face` rules of a stylesheet. Like [register] they are global (fonts are resources, shared by every
      * screen); a later rule for the same family, weight and style replaces the earlier one (e.g. after a hot reload).
@@ -115,7 +143,7 @@ object FontManager : TextMeasurer {
 
     private fun load(location: String): TrueTypeFont? {
         if (loaded.containsKey(location)) return loaded[location]
-        val font = try {
+        val font = if (location.startsWith(FILE)) file(location) else try {
             val id = Identifier.parse(location)
             val res = Minecraft.getInstance().resourceManager.getResource(id)
             if (res.isEmpty) {
@@ -127,6 +155,17 @@ object FontManager : TextMeasurer {
         }
         loaded[location] = font
         return font
+    }
+
+    private fun file(location: String): TrueTypeFont? = try {
+        val path = java.nio.file.Path.of(location.removePrefix(FILE))
+        if (java.nio.file.Files.size(path) > MAX_FILE_BYTES) {
+            Log.warn("WeaveUI: font file '$path' is larger than ${MAX_FILE_BYTES / 1024 / 1024} MB")
+            null
+        } else TrueTypeFont(location, java.nio.file.Files.readAllBytes(path))
+    } catch (e: Throwable) {
+        Log.warn("WeaveUI: failed to load font file '$location': $e")
+        null
     }
 
     /**

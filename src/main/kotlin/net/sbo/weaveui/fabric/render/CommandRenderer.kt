@@ -27,6 +27,7 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.component.ResolvableProfile
 import net.sbo.weaveui.core.Log
 import net.sbo.weaveui.core.css.Colors
+import net.sbo.weaveui.core.css.ImageRepeat
 import net.sbo.weaveui.core.css.ObjectFit
 import net.sbo.weaveui.core.dom.Rect
 import net.sbo.weaveui.core.dom.Transform2D
@@ -37,6 +38,7 @@ import net.sbo.weaveui.fabric.font.FontManager
 import net.sbo.weaveui.fabric.font.GlyphAtlas
 import net.sbo.weaveui.fabric.font.TrueTypeFont
 import net.sbo.weaveui.fabric.font.VanillaFont
+import net.sbo.weaveui.fabric.image.DynamicImageTexture
 import net.sbo.weaveui.fabric.image.Images
 import org.joml.Matrix3x2f
 import org.joml.Vector2f
@@ -126,6 +128,7 @@ object CommandRenderer {
             when (cmd) {
                 is PaintCommand.Box -> drawBox(ctx, cmd)
                 is PaintCommand.Image -> drawImage(ctx, cmd)
+                is PaintCommand.BorderImage -> drawBorderImage(ctx, cmd)
                 is PaintCommand.Gradient -> if (cmd.mesh.triangleCount > 0 && cmd.width > 0f && cmd.height > 0f) {
                     beforeQuad(ctx, "rounded", cmd.x, cmd.y, cmd.x + cmd.width, cmd.y + cmd.height)
                     add(
@@ -549,8 +552,9 @@ object CommandRenderer {
         // SVGs are rasterized so that the whole image maps 1:1 to physical pixels at this size.
         val fullW = Images.physical(dw * nw / sw)
         val fullH = Images.physical(dh * nh / sh)
+        val rounded = img.filters.isEmpty() && (img.radii[0] > 0f || img.radii[1] > 0f || img.radii[2] > 0f || img.radii[3] > 0f)
         val tex = if (img.filters.isEmpty()) {
-            Images.texture(entry, fullW, fullH, img.color)
+            if (img.smooth || rounded) Images.ownTexture(entry, fullW, fullH, img.color) else Images.texture(entry, fullW, fullH, img.color)
         } else {
             // A drop-shadow silhouette of an image that can't be filtered must not draw the image itself.
             Images.filtered(entry, fullW, fullH, img.color, img.filters)
@@ -572,15 +576,176 @@ object CommandRenderer {
             regionW += 2 * pad; regionH += 2 * pad
         }
 
+        val color = Colors.withOpacity(Colors.WHITE, img.alpha)
+        val own = if (img.smooth || rounded) DynamicImageTexture.get(tex.id) else null
+        if (own != null && rounded) {
+            beforeQuad(ctx, RoundKey(tex.id, img.smooth), dx, dy, dx + dw, dy + dh)
+            val box = img.round ?: Rect(img.x, img.y, img.width, img.height)
+            add(ctx, RoundedImageState(
+                Matrix3x2f(ctx.pose()), own, dx, dy, dw, dh,
+                u / tex.width, v / tex.height, (u + regionW) / tex.width, (v + regionH) / tex.height,
+                box, img.radii, color, ctx.scissorStack.peek(), screenBounds(dx, dy, dw, dh), img.smooth,
+            ))
+            return
+        }
+        if (own != null) {
+            beforeQuad(ctx, SmoothKey(tex.id), dx, dy, dx + dw, dy + dh)
+            val quad = floatArrayOf(
+                dx, dy, dx + dw, dy + dh,
+                u / tex.width, v / tex.height, (u + regionW) / tex.width, (v + regionH) / tex.height,
+            )
+            add(ctx, ImageQuadState(Matrix3x2f(ctx.pose()), own, quad, 1, color, ctx.scissorStack.peek(), screenBounds(dx, dy, dw, dh), true))
+            return
+        }
         beforeQuad(ctx, tex.id, dx, dy, dx + dw, dy + dh)
         val pose = ctx.pose()
         pose.pushMatrix()
         pose.translate(dx, dy)
         pose.scale(dw / regionW, dh / regionH)
-        val color = Colors.withOpacity(Colors.WHITE, img.alpha)
         ctx.blit(GuiPipelines.GUI_TEXTURED, tex.id, 0, 0, u, v, regionW, regionH, regionW, regionH, tex.width, tex.height, color)
         pose.popMatrix()
         vanillaDrew()
+    }
+
+    /** Batch key of a linearly sampled texture: it must not share a batch with the same texture sampled nearest. */
+    private data class SmoothKey(val id: Any)
+
+    /** Batch key of a rounded image: its own pipeline, so it never shares a batch with plain quads of the texture. */
+    private data class RoundKey(val id: Any, val smooth: Boolean)
+
+    private fun screenBounds(x: Float, y: Float, w: Float, h: Float) = ScreenRectangle(
+        floor(x).toInt(), floor(y).toInt(),
+        (ceil(x + w) - floor(x)).toInt().coerceAtLeast(1), (ceil(y + h) - floor(y)).toInt().coerceAtLeast(1),
+    )
+
+    // ---- border images -----------------------------------------------------------------------------------------
+
+    /** The cut parts of one border image: [count] quads in [quads], see [ImageQuadState]. */
+    private class BorderQuads(val quads: FloatArray, val count: Int)
+
+    /**
+     * `border-image`: nine parts of one texture in one batch. The parts are cut once per command and cached on it, so a
+     * display list that is drawn again costs one state per frame. SVGs are rasterized at the biggest corner scale.
+     */
+    private fun drawBorderImage(ctx: GuiGraphicsExtractor, b: PaintCommand.BorderImage) {
+        val entry = Images.entry(b.src) ?: return
+        val nw = entry.width
+        val nh = entry.height
+        if (nw <= 0f || nh <= 0f || b.width <= 0f || b.height <= 0f) return
+        var k = 1f
+        for (i in 0..3) if (b.slices[i] > 0f) k = maxOf(k, b.widths[i] / b.slices[i])
+        val tex = Images.ownTexture(entry, Images.physical(nw * k), Images.physical(nh * k), b.color) ?: return
+        val own = DynamicImageTexture.get(tex.id) ?: return
+        val parts = b.drawCache as? BorderQuads ?: BorderSlicer.cut(b, nw, nh).also { b.drawCache = it }
+        if (parts.count == 0) return
+        val key: Any = if (b.smooth) SmoothKey(tex.id) else tex.id
+        beforeQuad(ctx, key, b.x, b.y, b.x + b.width, b.y + b.height)
+        val color = Colors.withOpacity(Colors.WHITE, b.alpha)
+        add(ctx, ImageQuadState(Matrix3x2f(ctx.pose()), own, parts.quads, parts.count, color, ctx.scissorStack.peek(),
+            screenBounds(b.x, b.y, b.width, b.height), b.smooth))
+    }
+
+    /**
+     * Cuts a border image into quads like CSS. Corners scale to their border widths. The top and bottom edges keep the height
+     * of their border and repeat along x, the side edges repeat along y. The middle takes the scale of the top (or bottom) edge
+     * across and of the left (or right) edge down. Tiles cut by the area edge get the matching part of the image.
+     */
+    private object BorderSlicer {
+        private const val MAX_TILES = 256
+        private val xs = FloatArray(MAX_TILES * 2)
+        private val ys = FloatArray(MAX_TILES * 2)
+        private var out = FloatArray(9 * 8)
+        private var count = 0
+
+        fun cut(b: PaintCommand.BorderImage, nw: Float, nh: Float): BorderQuads {
+            val s = b.slices
+            val w = b.widths
+            val sx = floatArrayOf(0f, s[3], nw - s[1], nw)
+            val sy = floatArrayOf(0f, s[0], nh - s[2], nh)
+            val dx = floatArrayOf(b.x, b.x + w[3], b.x + b.width - w[1], b.x + b.width)
+            val dy = floatArrayOf(b.y, b.y + w[0], b.y + b.height - w[2], b.y + b.height)
+            val acrossScale = scale(dy[1] - dy[0], s[0]) ?: scale(dy[3] - dy[2], s[2])
+            val downScale = scale(dx[1] - dx[0], s[3]) ?: scale(dx[3] - dx[2], s[1])
+            count = 0
+            for (row in 0..2) for (col in 0..2) {
+                if (row == 1 && col == 1 && !b.fill) continue
+                val srcW = sx[col + 1] - sx[col]
+                val srcH = sy[row + 1] - sy[row]
+                val dstW = dx[col + 1] - dx[col]
+                val dstH = dy[row + 1] - dy[row]
+                if (srcW <= 0f || srcH <= 0f || dstW <= 0f || dstH <= 0f) continue
+                val modeX = if (col == 1) b.repeatX else ImageRepeat.STRETCH
+                val modeY = if (row == 1) b.repeatY else ImageRepeat.STRETCH
+                val tileW = if (col != 1) dstW else srcW * ((if (row == 1) acrossScale else scale(dstH, srcH)) ?: (dstW / srcW))
+                val tileH = if (row != 1) dstH else srcH * ((if (col == 1) downScale else scale(dstW, srcW)) ?: (dstH / srcH))
+                val nx = spans(modeX, dx[col], dstW, tileW, xs)
+                val ny = spans(modeY, dy[row], dstH, tileH, ys)
+                for (j in 0 until ny) for (i in 0 until nx) {
+                    tile(xs[i * 2], xs[i * 2 + 1], dx[col], dx[col] + dstW, sx[col], srcW, nw,
+                        ys[j * 2], ys[j * 2 + 1], dy[row], dy[row] + dstH, sy[row], srcH, nh)
+                }
+            }
+            return BorderQuads(out.copyOf(count * 8), count)
+        }
+
+        private fun scale(dst: Float, src: Float) = if (src > 0f && dst > 0f) dst / src else null
+
+        /** Tile starts and sizes along one axis into [into], returns how many. */
+        private fun spans(mode: ImageRepeat, start: Float, length: Float, tile: Float, into: FloatArray): Int {
+            if (mode == ImageRepeat.STRETCH || tile <= 0f) {
+                into[0] = start; into[1] = length
+                return 1
+            }
+            var size = tile
+            var first: Float
+            var gap = 0f
+            var n: Int
+            when (mode) {
+                ImageRepeat.ROUND -> {
+                    n = maxOf(1, Math.round(length / tile))
+                    size = length / n
+                    first = start
+                }
+                ImageRepeat.SPACE -> {
+                    n = (length / tile).toInt()
+                    if (n == 0) return 0
+                    gap = (length - n * tile) / (n + 1)
+                    first = start + gap
+                }
+                else -> {
+                    var p = start + (length - tile) / 2f
+                    if (p > start) p -= kotlin.math.ceil((p - start) / tile) * tile
+                    first = p
+                    n = kotlin.math.ceil((start + length - p) / tile).toInt()
+                }
+            }
+            n = n.coerceAtMost(MAX_TILES)
+            for (i in 0 until n) {
+                into[i * 2] = first + i * (size + gap)
+                into[i * 2 + 1] = size
+            }
+            return n
+        }
+
+        /** One tile clipped to its cell, with the matching part of the source slice. */
+        private fun tile(
+            x: Float, w: Float, cellX0: Float, cellX1: Float, srcX: Float, srcW: Float, nw: Float,
+            y: Float, h: Float, cellY0: Float, cellY1: Float, srcY: Float, srcH: Float, nh: Float,
+        ) {
+            val x0 = maxOf(x, cellX0)
+            val x1 = minOf(x + w, cellX1)
+            val y0 = maxOf(y, cellY0)
+            val y1 = minOf(y + h, cellY1)
+            if (x1 <= x0 || y1 <= y0) return
+            if (out.size < (count + 1) * 8) out = out.copyOf(out.size * 2)
+            val o = count * 8
+            out[o] = x0; out[o + 1] = y0; out[o + 2] = x1; out[o + 3] = y1
+            out[o + 4] = (srcX + srcW * (x0 - x) / w) / nw
+            out[o + 5] = (srcY + srcH * (y0 - y) / h) / nh
+            out[o + 6] = (srcX + srcW * (x1 - x) / w) / nw
+            out[o + 7] = (srcY + srcH * (y1 - y) / h) / nh
+            count++
+        }
     }
 
     // ---- replaced content --------------------------------------------------------------------------------------

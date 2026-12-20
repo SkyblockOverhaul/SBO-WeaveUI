@@ -192,7 +192,8 @@ internal object FilterPass {
     ) = PaintCommand.Shadow(x, y, s.width, s.height, s.radii, s.offsetX, s.offsetY, blur, s.spread, color, s.inset, s.mode)
 
     private fun image(i: PaintCommand.Image, x: Float = i.x, y: Float = i.y, filters: List<ImageOp>) =
-        PaintCommand.Image(x, y, i.width, i.height, i.src, i.fit, i.alpha, i.radii, i.color, filters)
+        PaintCommand.Image(x, y, i.width, i.height, i.src, i.fit, i.alpha, i.radii, i.color, filters, i.smooth,
+            i.round?.let { Rect(it.x + x - i.x, it.y + y - i.y, it.width, it.height) })
 }
 
 /** The pixel side of `filter` for images: [ImageOp]s on straight-alpha ARGB pixels. */

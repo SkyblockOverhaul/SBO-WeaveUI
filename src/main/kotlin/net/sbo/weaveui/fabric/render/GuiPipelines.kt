@@ -108,6 +108,39 @@ object GuiPipelines {
      */
     val ENTITY_GLOW: GuiPipelineRef = texturedPipeline("entity_glow")
 
+    /**
+     * An image cut to a rounded box: [ROUNDED_FORMAT] quads with a texture (see [RoundedImageState]).
+     * Images with `border-radius` and rounded copies of a background use it.
+     */
+    val ROUNDED_IMAGE: GuiPipelineRef = roundedTexturedPipeline("rounded_image")
+
+    /** Textured like `GUI_TEXTURED` with [ROUNDED_FORMAT] quads and both shaders from `weaveui:core/<name>`. */
+    private fun roundedTexturedPipeline(name: String): GuiPipelineRef {
+        //#if MC >= 26.4
+        //$$ val pipeline = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+        //$$     .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+        //$$     .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+        //$$     .withColorTargetState(GuiRenderPipelineVariant.TEXTURED.colorTargetState())
+        //$$     .withPrimitiveTopology(PrimitiveTopology.QUADS)
+        //$$     .withLocation(id("pipeline/$name"))
+        //$$     .withVertexShader(id("core/$name"))
+        //$$     .withFragmentShader(id("core/$name"))
+        //$$     .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+        //$$     .withVertexBinding(0, ROUNDED_FORMAT)
+        //$$     .build()
+        //$$ return GuiPipeline.of { pipeline }
+        //#else
+        return RenderPipelines.register(
+            RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
+                .withLocation(id("pipeline/$name"))
+                .withVertexShader(id("core/$name"))
+                .withFragmentShader(id("core/$name"))
+                .quads(ROUNDED_FORMAT)
+                .build(),
+        )
+        //#endif
+    }
+
     /** A pipeline that uses `weaveui:core/<name>` shaders with [ROUNDED_FORMAT] quads. */
     private fun pipeline(name: String): GuiPipelineRef {
         //#if MC >= 26.4

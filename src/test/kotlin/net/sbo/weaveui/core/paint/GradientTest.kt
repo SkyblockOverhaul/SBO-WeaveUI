@@ -91,6 +91,24 @@ class GradientTest {
     }
 
     @Test
+    fun narrowManaTransitionKeepsItsBrightnessAndCoverage() {
+        for (width in listOf(82f, 73.8f, 121.5f)) {
+            for (end in listOf("50%", "50.01%", "50.5%")) {
+                val gradient = gradient("linear-gradient(90deg, #00ffff 50%, #0080ff $end)")
+                val mesh = GradientMesh.build(gradient, 0f, 0f, width, 6f, 1f)
+                for (y in listOf(0.5f, 3f, 5.5f)) {
+                    for (step in -100..100) {
+                        val color = checkNotNull(sample(mesh, width / 2f + step / 100f, y))
+                        assertTrue(color ushr 24 >= 254)
+                        assertTrue((color and 255) >= 254)
+                        assertTrue(((color ushr 8) and 255) >= 127)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun linearMeshHandlesStopsAnglesAndHardEdges() {
         // Hard stop at 50%: left half red, right half blue.
         val hard = GradientMesh.build(gradient("linear-gradient(90deg, red 50%, blue 50%)"), 0f, 0f, 100f, 10f, 1f)

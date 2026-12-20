@@ -1,5 +1,6 @@
 package net.sbo.weaveui.core.paint
 
+import net.sbo.weaveui.core.css.ImageRepeat
 import net.sbo.weaveui.core.css.ObjectFit
 import net.sbo.weaveui.core.dom.Element
 import net.sbo.weaveui.core.dom.Rect
@@ -52,12 +53,31 @@ sealed interface PaintCommand {
     /**
      * Image from a `src` URL/resource location, fitted into the rect; [color] is `currentColor` for SVGs. [filters]
      * (from CSS `filter`) are applied to the image's pixels in order; blurred images paint beyond the rect.
+     * [smooth] samples the texture linearly (`image-rendering: smooth`).
+     * [radii] round the corners of [round], or of the image rect while [round] is null. Copies of a sized or tiled background
+     * pass their clip box as [round], so every copy is cut to the rounded box.
      */
     class Image(
         val x: Float, val y: Float, val width: Float, val height: Float,
         val src: String, val fit: ObjectFit, val alpha: Float, val radii: FloatArray, val color: Int,
         val filters: List<ImageOp> = emptyList(),
+        val smooth: Boolean = false,
+        val round: Rect? = null,
     ) : PaintCommand
+
+    /**
+     * `border-image` (9-slice): the image [src] is cut at [slices] (image px: top, right, bottom, left) into corners, edges and
+     * a middle. Corners keep their place at the corners of the rect [x], [y], [width], [height] and are scaled to [widths]
+     * (GUI px, same order). Edges fill the space between the corners with [repeatX] and [repeatY]. The middle is drawn only with [fill].
+     */
+    class BorderImage(
+        val x: Float, val y: Float, val width: Float, val height: Float,
+        val src: String, val slices: FloatArray, val widths: FloatArray, val fill: Boolean,
+        val repeatX: ImageRepeat, val repeatY: ImageRepeat, val alpha: Float, val color: Int, val smooth: Boolean,
+    ) : PaintCommand {
+        /** The quads the renderer built for this command. Display lists reuse commands, so the parts are cut once. */
+        var drawCache: Any? = null
+    }
 
     /**
      * A gradient (or any smoothly colored shape) as colored triangles, clipped to the box [x], [y], [width], [height]
