@@ -3,7 +3,6 @@ package net.sbo.weaveui.fabric.image
 import com.github.weisj.jsvg.SVGDocument
 import com.github.weisj.jsvg.parser.LoaderContext
 import com.github.weisj.jsvg.parser.SVGLoader
-import com.github.weisj.jsvg.view.ViewBox
 import com.mojang.blaze3d.platform.NativeImage
 import net.minecraft.client.Minecraft
 import net.minecraft.resources.Identifier
@@ -11,8 +10,6 @@ import net.sbo.weaveui.core.Log
 import net.sbo.weaveui.core.dom.ReplacedContent
 import net.sbo.weaveui.core.paint.ImageFilters
 import net.sbo.weaveui.core.paint.ImageOp
-import java.awt.RenderingHints
-import java.awt.image.BufferedImage
 import java.awt.image.DataBufferInt
 import java.io.ByteArrayInputStream
 import java.io.DataInputStream
@@ -111,12 +108,7 @@ object Images {
                     <path d="M4 8 L7 11 L12 5" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round"/>
                     <circle cx="8" cy="8" r="2" opacity="0.5"/></svg>"""
                 val doc = SVGLoader().load(ByteArrayInputStream(svg.toByteArray()), null, LoaderContext.createDefault()) ?: return@execute
-                val img = BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB)
-                val g = img.createGraphics()
-                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-                g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE)
-                doc.render(null, g, ViewBox(0f, 0f, 16f, 16f))
-                g.dispose()
+                doc.rasterizeSvg(16, 16)
             } catch (e: Throwable) {
                 Log.warn("WeaveUI: SVG warm-up failed: $e") // harmless, the first SVG just loads slower
             }
@@ -249,12 +241,7 @@ object Images {
     }
 
     private fun rasterizeArgb(svg: SVGDocument, w: Int, h: Int): IntArray {
-        val img = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)
-        val g = img.createGraphics()
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE)
-        svg.render(null, g, ViewBox(0f, 0f, w.toFloat(), h.toFloat()))
-        g.dispose()
+        val img = svg.rasterizeSvg(w, h)
         return (img.raster.dataBuffer as DataBufferInt).data // TYPE_INT_ARGB: one int per pixel, row by row
     }
 
