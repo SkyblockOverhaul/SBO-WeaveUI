@@ -2,12 +2,10 @@ package net.sbo.weaveui.fabric.image
 
 import com.github.weisj.jsvg.parser.LoaderContext
 import com.github.weisj.jsvg.parser.SVGLoader
-import com.github.weisj.jsvg.view.ViewBox
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 
 /** `currentColor` in an SVG image takes the element's CSS `color`. */
@@ -22,10 +20,7 @@ class SvgColorTest {
     /** Rasterizes [svg] at its natural 4×4 size and returns the ARGB pixel at ([x], [y]). */
     private fun pixel(svg: String, x: Int, y: Int): Int {
         val doc = SVGLoader().load(ByteArrayInputStream(svg.toByteArray()), null, LoaderContext.createDefault())!!
-        val img = BufferedImage(4, 4, BufferedImage.TYPE_INT_ARGB)
-        val g = img.createGraphics()
-        doc.render(null, g, ViewBox(0f, 0f, 4f, 4f))
-        g.dispose()
+        val img = doc.rasterizeSvg(4, 4)
         return img.getRGB(x, y)
     }
 
