@@ -58,6 +58,8 @@ val devSystemProperties: Provider<List<String>> = project.providers.gradleProper
     .map { props: Map<String, String> -> props.filterKeys { it != "weaveui.dev.shots" }.map { (k, v) -> "-D$k=$v" } }
 
 loom {
+    uncompressNestedJars.set(true)
+
     // A version that needs different entries (26.3: RenderPipeline moved to com.mojang.renderpearl) has its own copy in
     // versions/<mc>/src/main/resources, which also replaces the root copy in that version's jar.
     accessWidenerPath = file("src/main/resources/weaveui.classtweaker").takeIf { it.exists() }
