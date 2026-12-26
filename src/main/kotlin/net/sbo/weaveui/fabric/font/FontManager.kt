@@ -194,6 +194,14 @@ object FontManager : TextMeasurer {
         return segmentCache.getOrPut(SegmentKey(text, font)) { split(text, font) }
     }
 
+    /**
+     * Servers put their icons on private use characters of the Minecraft font through a resource pack. Inter and many text fonts
+     * have glyphs of their own there, so the bundled font and font files leave these characters to Minecraft.
+     * A font a mod registers from its resources keeps them, it may be an icon font.
+     */
+    private fun covers(font: TrueTypeFont, cp: Int) = font.hasGlyph(cp) &&
+        (Character.getType(cp) != Character.PRIVATE_USE.toInt() || !font.name.startsWith("weaveui:") && !font.name.startsWith(FILE))
+
     private fun split(text: String, font: TrueTypeFont): List<Segment> {
         val out = ArrayList<Segment>()
         val sb = StringBuilder()
@@ -201,7 +209,7 @@ object FontManager : TextMeasurer {
         var i = 0
         while (i < text.length) {
             val cp = text.codePointAt(i)
-            val f = if (cp == ' '.code || font.hasGlyph(cp)) font else null
+            val f = if (cp == ' '.code || covers(font, cp)) font else null
             if (f !== current && sb.isNotEmpty()) {
                 out += Segment(sb.toString(), current); sb.clear()
             }

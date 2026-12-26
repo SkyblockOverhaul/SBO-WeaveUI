@@ -539,6 +539,15 @@ class LayoutTest {
     }
 
     @Test
+    fun boxAroundAnImageFollowsItsScaledWidth() {
+        val img = TestNode("img", inlineStyle = "display: block; height: 32px", intrinsicWidth = 64f, intrinsicHeight = 128f)
+        val box = div("display: inline-block", img)
+        layout(div("", box))
+        assertEquals(16f, img.box.width)
+        assertEquals(16f, box.box.width)
+    }
+
+    @Test
     fun replacedElementKeepsAspectRatio() {
         val img = TestNode("img", inlineStyle = "display: block; height: 32px", intrinsicWidth = 16f, intrinsicHeight = 8f)
         layout(div("", img))

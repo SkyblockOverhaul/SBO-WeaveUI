@@ -885,7 +885,14 @@ class LayoutEngine(val measurer: TextMeasurer) {
         var max: Float
         val iw = node.intrinsicWidth
         if (iw != null) {
-            min = iw; max = iw
+            // Like the layout itself: with only a height the width follows the ratio of the image.
+            val ih = node.intrinsicHeight
+            val height = (s.height as? Dim.Px)?.px
+            val width = if (height == null || ih == null || ih <= 0f) iw else {
+                val pbV = px(s.paddingTop) + px(s.paddingBottom) + s.borderTopWidth + s.borderBottomWidth
+                (if (s.boxSizing == BoxSizing.CONTENT_BOX) height else maxOf(height - pbV, 0f)) * iw / ih
+            }
+            min = width; max = width
         } else if (s.display.isGrid) {
             val (a, b) = grid.intrinsic(node)
             min = a; max = b

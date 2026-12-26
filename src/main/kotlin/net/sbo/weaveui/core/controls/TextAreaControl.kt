@@ -53,6 +53,15 @@ internal class TextAreaControl(val el: Element) : EditableControl {
     private val selEnd get() = maxOf(caret, anchor)
     private val hasSelection get() = caret != anchor
 
+    /**
+     * Keeps the caret inside the text. A parent that cuts or refuses what was typed keeps its old value, often without passing it
+     * again, and the caret has already moved behind the typed character then.
+     */
+    private fun limitCaret() {
+        caret = caret.coerceAtMost(text.length)
+        anchor = anchor.coerceAtMost(text.length)
+    }
+
     fun sync() {
         if (!built) {
             built = true
@@ -61,11 +70,8 @@ internal class TextAreaControl(val el: Element) : EditableControl {
             (el.getAttribute("value") as? String)?.let { text = it; caret = it.length; anchor = caret }
         }
         val v = el.getAttribute("value") as? String
-        if (v != null && v != text) {
-            text = v
-            caret = caret.coerceAtMost(text.length)
-            anchor = anchor.coerceAtMost(text.length)
-        }
+        if (v != null) text = v
+        limitCaret()
         rewrap()
     }
 
@@ -329,6 +335,7 @@ internal class TextAreaControl(val el: Element) : EditableControl {
 
     override fun handle(ev: UIEvent, doc: Document): Boolean {
         if (el.disabled) return false
+        limitCaret()
         when (ev) {
             is MouseEvent -> when (ev.type) {
                 EventType.MOUSEDOWN -> if (ev.button == 0) {

@@ -49,16 +49,22 @@ internal class InputControl(val el: Element) : EditableControl {
     val selEnd get() = maxOf(caret, anchor)
     val hasSelection get() = caret != anchor
 
+    /**
+     * Keeps the caret inside the text. A parent that cuts or refuses what was typed keeps its old value, often without passing it
+     * again, and the caret has already moved behind the typed character then.
+     */
+    private fun limitCaret() {
+        caret = caret.coerceAtMost(text.length)
+        anchor = anchor.coerceAtMost(text.length)
+    }
+
     /** (Re)builds the internal children when the input type changes; syncs controlled values. */
     fun sync() {
         if (builtFor != type) build()
         if (!isCheckbox) {
             val v = el.getAttribute("value") as? String
-            if (v != null && v != text) {
-                text = v
-                caret = caret.coerceAtMost(text.length)
-                anchor = anchor.coerceAtMost(text.length)
-            }
+            if (v != null) text = v
+            limitCaret()
             updateText()
         }
     }
@@ -232,6 +238,7 @@ internal class InputControl(val el: Element) : EditableControl {
     /** Default actions; returns true if the event was consumed. */
     override fun handle(ev: UIEvent, doc: Document): Boolean {
         if (el.disabled) return false
+        limitCaret()
         if (isCheckbox) return handleCheckbox(ev)
         when (ev) {
             is MouseEvent -> when (ev.type) {
