@@ -2,12 +2,12 @@ package net.sbo.weaveui.fabric.input
 
 import com.github.weisj.jsvg.parser.LoaderContext
 import com.github.weisj.jsvg.parser.SVGLoader
-import com.github.weisj.jsvg.view.ViewBox
 import com.mojang.blaze3d.platform.cursor.CursorType
 import com.mojang.blaze3d.platform.cursor.CursorTypes
 import net.minecraft.client.Minecraft
 import net.sbo.weaveui.core.Log
 import net.sbo.weaveui.core.css.Cursor
+import net.sbo.weaveui.fabric.image.rasterizeSvg
 //#if MC >= 26.3
 //$$ import org.lwjgl.sdl.SDLMouse
 //$$ import org.lwjgl.sdl.SDLPixels
@@ -19,7 +19,6 @@ import org.lwjgl.glfw.GLFWImage
 import org.lwjgl.system.MemoryStack
 //#endif
 import org.lwjgl.system.MemoryUtil
-import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import kotlin.math.roundToInt
 
@@ -55,12 +54,7 @@ internal object Cursors {
         val svg = stream.use { SVGLoader().load(it, null, LoaderContext.createDefault()) } ?: error("invalid SVG")
         val scale = contentScale().coerceIn(1f, 4f)
         val size = (32 * scale).roundToInt()
-        val img = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
-        val g = img.createGraphics()
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE)
-        svg.render(null, g, ViewBox(0f, 0f, size.toFloat(), size.toFloat()))
-        g.dispose()
+        val img = svg.rasterizeSvg(size, size)
         cursorFrom(name, img)
     } catch (e: Exception) {
         Log.warnOnce("WeaveUI: could not create the '$name' cursor, using the move cursor instead: $e")
