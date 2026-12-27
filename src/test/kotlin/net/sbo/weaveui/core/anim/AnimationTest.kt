@@ -188,4 +188,17 @@ class AnimationTest {
         d.at(350)
         assertEquals(30f, box.box.width, 0.5f)
     }
+
+    @Test
+    fun stepsRepaintOnlyWhenTheyStep() {
+        val d = doc("@keyframes a { from { opacity: 0 } to { opacity: 1 } } .box { width: 10px; height: 10px; animation: a 1000ms steps(4) infinite }") {
+            div(className = "box")
+        }
+        d.at(10)
+        val first = d.el(".box").animatedStyle
+        d.at(100)
+        assertTrue(first === d.el(".box").animatedStyle)
+        d.at(300)
+        assertEquals(0.25f, d.el(".box").style.opacity, 0.01f)
+    }
 }

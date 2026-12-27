@@ -285,9 +285,12 @@ internal val ModalComponent = component<ModalProps>("Modal") { p ->
             e.stopPropagation()
         }
     }
+    // Selecting text can start in the dialog and end beside it. That is a click on the backdrop too, but no wish to close.
+    val pressed = useRef(false)
     if (!p.open) return@component
     portal(className = "weaveui-modal-portal") {
-        div(className = "weaveui-modal-backdrop", onClick = { e -> if (p.closeOnBackdropClick && e.target === e.currentTarget) p.onClose?.invoke() }) {
+        div(className = "weaveui-modal-backdrop", onMouseDown = { e -> pressed.current = e.target === e.currentTarget },
+            onClick = { e -> if (p.closeOnBackdropClick && pressed.current && e.target === e.currentTarget) p.onClose?.invoke() }) {
             div(className = classNames("weaveui-modal", p.className)) { p.children(this) }
         }
     }

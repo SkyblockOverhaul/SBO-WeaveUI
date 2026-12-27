@@ -53,7 +53,7 @@ object FontManager : TextMeasurer {
      */
     fun registerFile(family: String, path: java.nio.file.Path) {
         val location = FILE + path.toAbsolutePath().normalize()
-        loaded.remove(location)
+        if (loaded.remove(location) != null || location in families[family.lowercase()]?.faces?.values.orEmpty()) unregister(family)
         register(family, 1, 1000, false, location)
     }
 
@@ -221,7 +221,7 @@ object FontManager : TextMeasurer {
         return out
     }
 
-    private data class WidthKey(val text: String, val family: List<String>, val size: Float, val weight: Int, val italic: Boolean, val scale: Float)
+    private data class WidthKey(val text: String, val family: List<String>, val size: Float, val weight: Int, val italic: Boolean, val scale: Float, val tabular: Boolean)
 
     private val widthCache = object : LinkedHashMap<WidthKey, Float>(1024, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<WidthKey, Float>?) = size > 16384
@@ -229,23 +229,23 @@ object FontManager : TextMeasurer {
 
     override fun width(text: String, style: TextStyle): Float {
         val scale = guiScale()
-        val key = WidthKey(text, style.fontFamily, style.fontSize, style.fontWeight, style.italic, scale)
+        val key = WidthKey(text, style.fontFamily, style.fontSize, style.fontWeight, style.italic, scale, style.tabularNums)
         return widthCache.getOrPut(key) {
             var w = 0f
             for (seg in segments(text, style)) {
-                w += if (seg.font == null) VanillaFont.width(seg.text, style) else ttfWidth(seg.text, seg.font, pixelSize(style)) / scale
+                w += if (seg.font == null) VanillaFont.width(seg.text, style) else ttfWidth(seg.text, seg.font, pixelSize(style), style.tabularNums) / scale
             }
             w
         }
     }
 
-    /** Width in physical pixels. */
-    fun ttfWidth(text: String, font: TrueTypeFont, px: Int): Float {
+    /** Width in physical pixels. With [tabular] all digits count as wide as the widest one. */
+    fun ttfWidth(text: String, font: TrueTypeFont, px: Int, tabular: Boolean): Float {
         var w = 0f
         var i = 0
         while (i < text.length) {
             val cp = text.codePointAt(i)
-            w += font.advance(cp, px)
+            w += font.advance(cp, px, tabular)
             i += Character.charCount(cp)
         }
         return w

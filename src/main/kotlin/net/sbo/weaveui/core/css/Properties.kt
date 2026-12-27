@@ -96,6 +96,8 @@ enum class Prop(val css: String, val inherited: Boolean, val initial: Any?) {
     TEXT_OVERFLOW("text-overflow", false, TextOverflow.CLIP),
     TEXT_DECORATION("text-decoration", true, TextDecoration.NONE),
     LETTER_SPACING("letter-spacing", true, Dim.ZERO),
+    /** `true` for `tabular-nums`. */
+    FONT_VARIANT_NUMERIC("font-variant-numeric", true, false),
     VERTICAL_ALIGN("vertical-align", false, VerticalAlign.BASELINE),
     TEXT_SHADOW("text-shadow", true, emptyList<TextShadow>()),
     TEXT_TRANSFORM("text-transform", true, TextTransform.NONE),
@@ -249,6 +251,9 @@ object Properties {
         enumParser(Prop.TEXT_DECORATION) { textDecoration(it) }
         enumParser(Prop.VERTICAL_ALIGN) { single(it)?.let { v -> keyword<VerticalAlign>(v) ?: length(v) } }
         enumParser(Prop.LETTER_SPACING) { single(it)?.let { v -> if (isIdent(v, "normal")) Length(0f, "px") else length(v)?.takeIf { l -> !l.isPercent } } }
+        enumParser(Prop.FONT_VARIANT_NUMERIC) {
+            single(it)?.let { v -> if (isIdent(v, "tabular-nums")) true else if (isIdent(v, "normal") || isIdent(v, "proportional-nums")) false else null }
+        }
         enumParser(Prop.TEXT_SHADOW) { textShadow(it) }
         enumParser(Prop.BOX_SHADOW) { boxShadow(it) }
         enumParser(Prop.FILTER) { FilterParser.filter(it) }

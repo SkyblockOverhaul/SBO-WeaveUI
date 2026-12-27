@@ -24,6 +24,7 @@ class TrueTypeFont(val name: String, data: ByteArray) : AutoCloseable {
 
     private val metricsCache = HashMap<Int, Metrics>()
     private val advanceCache = HashMap<Long, Float>()
+    private val digitCache = HashMap<Int, Float>()
     private val glyphIndexCache = HashMap<Int, Int>()
 
     init {
@@ -73,6 +74,10 @@ class TrueTypeFont(val name: String, data: ByteArray) : AutoCloseable {
         }
     }
 
+    /** Like the other [advance], but with [tabular] every digit gets the room of the widest one. */
+    fun advance(codepoint: Int, px: Int, tabular: Boolean): Float =
+        if (tabular && codepoint in DIGITS) digitCache.getOrPut(px) { DIGITS.maxOf { advance(it, px) } } else advance(codepoint, px)
+
     fun render(codepoint: Int, px: Int): Bitmap? {
         val index = glyphIndex(codepoint)
         synchronized(FreeTypeUtil.LIBRARY_LOCK) {
@@ -96,5 +101,9 @@ class TrueTypeFont(val name: String, data: ByteArray) : AutoCloseable {
     override fun close() {
         synchronized(FreeTypeUtil.LIBRARY_LOCK) { FreeType.FT_Done_Face(face) }
         MemoryUtil.memFree(buffer)
+    }
+
+    private companion object {
+        val DIGITS = '0'.code..'9'.code
     }
 }

@@ -168,10 +168,13 @@ internal class Animator(private val engine: StyleEngine) {
                 overrides[p] = Interpolation.interpolate(p, tr.from, tr.to, tr.timing.ease(progress)) ?: tr.to
             }
 
-            val changed = (overrides.keys + (el.animatedOverrides?.keys ?: emptySet())).toSet()
-            el.animatedOverrides = overrides.ifEmpty { null }
-            el.animatedStyle = if (overrides.isEmpty()) null else base.withOverrides(overrides)
-            if (changed.isNotEmpty()) onChange(el, changed)
+            // Between two steps of `steps()` nothing moves, then nothing has to be painted again.
+            if (overrides.isEmpty() || el.animatedStyle == null || el.animatedOverrides != overrides) {
+                val changed = (overrides.keys + (el.animatedOverrides?.keys ?: emptySet())).toSet()
+                el.animatedOverrides = overrides.ifEmpty { null }
+                el.animatedStyle = if (overrides.isEmpty()) null else base.withOverrides(overrides)
+                if (changed.isNotEmpty()) onChange(el, changed)
+            }
             if (state.transitions.isEmpty() && state.animations.isEmpty()) done += el
         }
         done.forEach { states.remove(it) }

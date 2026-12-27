@@ -50,6 +50,16 @@ class LetterSpacingTest {
     }
 
     @Test
+    fun tabularNumbersReachTheText() {
+        val root = ui(".t { font-variant-numeric: tabular-nums } .n { font-variant-numeric: normal }") {
+            div(className = "t") { span { +"12" }; span(className = "n") { +"34" } }
+        }
+        val texts = root.painter.commands.filterIsInstance<PaintCommand.Text>().associateBy { it.text }
+        assertEquals(true, texts.getValue("12").style.tabularNums)
+        assertEquals(false, texts.getValue("34").style.tabularNums)
+    }
+
+    @Test
     fun spacingAffectsWrapping() {
         val root = ui(".w { letter-spacing: 4px; width: 40px }") {
             div(className = "w") { +"aaa bbb" }

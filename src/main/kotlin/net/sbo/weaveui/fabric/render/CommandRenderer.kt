@@ -432,7 +432,7 @@ object CommandRenderer {
     private fun drawTtf(ctx: GuiGraphicsExtractor, text: String, font: TrueTypeFont, t: PaintCommand.Text, x: Float, y: Float, color: Int): Float {
         val gui = FontManager.guiScale()
         val basePx = FontManager.pixelSize(t.style)
-        if (Colors.alpha(color) == 0) return FontManager.ttfWidth(text, font, basePx) / gui
+        if (Colors.alpha(color) == 0) return FontManager.ttfWidth(text, font, basePx, t.style.tabularNums) / gui
         // Rotated/skewed text (drawn through a matrix) is rasterized larger and sampled linearly, so its edges stay
         // smooth instead of stair-stepping; axis-aligned text stays pixel-exact.
         val xf = transform
@@ -444,7 +444,7 @@ object CommandRenderer {
         val penX = (x * scale).roundToInt().toFloat()
         val baseline = (y * scale + metrics.ascent).roundToInt().toFloat()
         val linear = xf != null
-        val run = glyphRun(text, font, px, scale)
+        val run = glyphRun(text, font, px, scale, t.style.tabularNums)
         val advance = run.advancePx / scale
         if (run.pages.isEmpty()) return advance
         val x1 = x + advance
@@ -465,7 +465,7 @@ object CommandRenderer {
     /** Glyph quads of [text] per atlas page, relative to the pen start and baseline (GUI px), and the advance (physical px). */
     private class GlyphRun(val pages: Array<GlyphAtlas.Page>, val quads: Array<FloatArray>, val advancePx: Float)
 
-    private data class RunKey(val text: String, val font: TrueTypeFont, val px: Int, val scale: Float)
+    private data class RunKey(val text: String, val font: TrueTypeFont, val px: Int, val scale: Float, val tabular: Boolean)
 
     /** Runs drawn recently: unchanged text is not laid out glyph by glyph again every frame. */
     private val glyphRuns = object : LinkedHashMap<RunKey, GlyphRun>(256, 0.75f, true) {
@@ -473,12 +473,12 @@ object CommandRenderer {
     }
     private var glyphRunsGeneration = -1
 
-    private fun glyphRun(text: String, font: TrueTypeFont, px: Int, scale: Float): GlyphRun {
+    private fun glyphRun(text: String, font: TrueTypeFont, px: Int, scale: Float, tabular: Boolean): GlyphRun {
         if (glyphRunsGeneration != GlyphAtlas.generation) {
             glyphRuns.clear()
             glyphRunsGeneration = GlyphAtlas.generation
         }
-        return glyphRuns.getOrPut(RunKey(text, font, px, scale)) {
+        return glyphRuns.getOrPut(RunKey(text, font, px, scale, tabular)) {
             val byPage = LinkedHashMap<GlyphAtlas.Page, FloatArrayBuilder>()
             var pen = 0f
             var i = 0
@@ -486,14 +486,16 @@ object CommandRenderer {
                 val cp = text.codePointAt(i)
                 i += Character.charCount(cp)
                 val g = GlyphAtlas.glyph(font, px, cp)
+                val advance = font.advance(cp, px, tabular)
                 if (g.page != null) {
-                    val gx = pen + g.left
+                    // A narrow tabular digit sits in the middle of its room, on whole pixels.
+                    val gx = pen + g.left + ((advance - font.advance(cp, px)) / 2f).roundToInt()
                     val gy = -g.top.toFloat()
                     byPage.getOrPut(g.page) { FloatArrayBuilder() }.add(
                         gx / scale, gy / scale, (gx + g.width) / scale, (gy + g.height) / scale, g.u0, g.v0, g.u1, g.v1,
                     )
                 }
-                pen += font.advance(cp, px)
+                pen += advance
             }
             GlyphRun(byPage.keys.toTypedArray(), byPage.values.map { it.toArray() }.toTypedArray(), pen)
         }
@@ -552,15 +554,17 @@ object CommandRenderer {
         // SVGs are rasterized so that the whole image maps 1:1 to physical pixels at this size.
         val fullW = Images.physical(dw * nw / sw)
         val fullH = Images.physical(dh * nh / sh)
-        val rounded = img.filters.isEmpty() && (img.radii[0] > 0f || img.radii[1] > 0f || img.radii[2] > 0f || img.radii[3] > 0f)
+        val round = img.radii[0] > 0f || img.radii[1] > 0f || img.radii[2] > 0f || img.radii[3] > 0f
         val tex = if (img.filters.isEmpty()) {
-            if (img.smooth || rounded) Images.ownTexture(entry, fullW, fullH, img.color) else Images.texture(entry, fullW, fullH, img.color)
+            if (img.smooth || round) Images.ownTexture(entry, fullW, fullH, img.color) else Images.texture(entry, fullW, fullH, img.color)
         } else {
             // A drop-shadow silhouette of an image that can't be filtered must not draw the image itself.
             Images.filtered(entry, fullW, fullH, img.color, img.filters)
                 ?: if (img.filters.any { it is ImageOp.Silhouette }) null else Images.texture(entry, fullW, fullH, img.color)
         } ?: return
         val pad = tex.pad
+        // Own corners of a blurred image blur with it, only a rounded box around it still cuts it.
+        val rounded = round && (pad == 0 || img.round != null)
         val tx = (tex.width - 2 * pad) / nw
         val ty = (tex.height - 2 * pad) / nh
         val u = sx * tx
@@ -577,14 +581,16 @@ object CommandRenderer {
         }
 
         val color = Colors.withOpacity(Colors.WHITE, img.alpha)
-        val own = if (img.smooth || rounded) DynamicImageTexture.get(tex.id) else null
+        // A blurred image can be smaller than its place, see Images.filtered.
+        val smooth = img.smooth || pad > 0
+        val own = if (smooth || rounded) DynamicImageTexture.get(tex.id) else null
         if (own != null && rounded) {
-            beforeQuad(ctx, RoundKey(tex.id, img.smooth), dx, dy, dx + dw, dy + dh)
+            beforeQuad(ctx, RoundKey(tex.id, smooth), dx, dy, dx + dw, dy + dh)
             val box = img.round ?: Rect(img.x, img.y, img.width, img.height)
             add(ctx, RoundedImageState(
                 Matrix3x2f(ctx.pose()), own, dx, dy, dw, dh,
                 u / tex.width, v / tex.height, (u + regionW) / tex.width, (v + regionH) / tex.height,
-                box, img.radii, color, ctx.scissorStack.peek(), screenBounds(dx, dy, dw, dh), img.smooth,
+                box, img.radii, color, ctx.scissorStack.peek(), screenBounds(dx, dy, dw, dh), smooth,
             ))
             return
         }

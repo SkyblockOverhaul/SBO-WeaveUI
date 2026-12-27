@@ -489,4 +489,17 @@ class ControlsTest {
         assertTrue(options[1].classList.contains("legendary"))
         assertEquals(0xFF5555FF.toInt(), options[2].style.color)
     }
+
+    @Test
+    fun modalOnlyClosesWhenThePressStartedOnTheBackdrop() {
+        var closed = 0
+        val root = ui { modal(open = true, onClose = { closed++ }) { div(className = "inside") { +"text" } } }
+        val inside = root.document.overlayRoot.querySelector(".inside")!!.getBoundingClientRect()
+        root.input.mouseDown(inside.x + 1f, inside.y + 1f, 0)
+        root.input.mouseUp(290f, 190f, 0)
+        assertEquals(0, closed)
+        root.input.mouseDown(290f, 190f, 0)
+        root.input.mouseUp(290f, 190f, 0)
+        assertEquals(1, closed)
+    }
 }

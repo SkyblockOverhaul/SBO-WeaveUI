@@ -276,7 +276,8 @@ class Painter(private val measurer: TextMeasurer) {
         if (el.replaced != null) {
             val c = xf.map(Rect(layout.x + b.contentX, layout.y + b.contentY, b.contentWidth, b.contentHeight))
             val src = el.getAttribute("src") as? String
-            if (src != null) emit(PaintCommand.Image(c.x, c.y, c.width, c.height, src, s.objectFit, alpha, radii, s.color, smooth = smooth(s)))
+            val cut = if (src != null && radii.all { it == 0f }) roundClip?.takeIf { it.pose == pose && cutsCorner(it, c) } else null
+            if (src != null) emit(PaintCommand.Image(c.x, c.y, c.width, c.height, src, s.objectFit, alpha, cut?.radii ?: radii, s.color, smooth = smooth(s), round = cut?.rect))
             else emit(PaintCommand.Replaced(el, c.x, c.y, c.width, c.height, alpha))
         }
     }
@@ -520,6 +521,19 @@ class Painter(private val measurer: TextMeasurer) {
         if (Colors.alpha(color) == 0) return
         val k = xf.scale
         emit(PaintCommand.Shadow(r.x, r.y, r.width, r.height, radii, sh.offsetX * xf.sx, sh.offsetY * xf.sy, sh.blur * k, sh.spread * k, color, sh.inset))
+    }
+
+    /** True when [r] reaches into a rounded corner of the clip, like an image that is bigger than its rounded box. */
+    private fun cutsCorner(clip: RoundClip, r: Rect): Boolean {
+        val c = clip.rect
+        for (i in 0..3) {
+            val rad = clip.radii[i]
+            if (rad <= 0f) continue
+            val x = if (i == 0 || i == 3) c.x else c.right - rad
+            val y = if (i < 2) c.y else c.bottom - rad
+            if (r.x < x + rad && r.right > x && r.y < y + rad && r.bottom > y) return true
+        }
+        return false
     }
 
     /** Rounds the corners of [r] that sit exactly in a rounded corner of the current clip. */

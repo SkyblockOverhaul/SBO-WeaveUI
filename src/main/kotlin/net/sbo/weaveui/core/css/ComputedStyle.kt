@@ -125,6 +125,8 @@ class ComputedStyle internal constructor(
     /** A [VerticalAlign] keyword or a [Dim] (length / percentage of the line height). */
     val verticalAlign: Any get() = values[Prop.VERTICAL_ALIGN.ordinal]!!
     val letterSpacing get() = (values[Prop.LETTER_SPACING.ordinal] as? Dim.Px)?.px ?: 0f
+    /** `font-variant-numeric: tabular-nums`: every digit is as wide as the widest one. */
+    val tabularNums get() = values[Prop.FONT_VARIANT_NUMERIC.ordinal] as Boolean
     val textTransform get() = values[Prop.TEXT_TRANSFORM.ordinal] as TextTransform
     val wordBreak get() = values[Prop.WORD_BREAK.ordinal] as WordBreak
     val overflowWrap get() = values[Prop.OVERFLOW_WRAP.ordinal] as OverflowWrap

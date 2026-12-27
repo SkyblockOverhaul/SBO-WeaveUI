@@ -22,6 +22,8 @@ data class TextStyle(
     val codeColor: Int? = null,
     /** Decorations added by `§n` / `§m`, on top of the CSS `text-decoration`. */
     val codeDecoration: TextDecoration = TextDecoration.NONE,
+    /** `font-variant-numeric: tabular-nums`: digits of equal width, so changing numbers do not move the text around them. */
+    val tabularNums: Boolean = false,
 ) {
     val bold get() = fontWeight >= 600
 
@@ -45,7 +47,7 @@ data class TextStyle(
     companion object {
         fun of(style: ComputedStyle) = TextStyle(
             style.fontFamily, style.fontSize, style.fontWeight, style.isItalic, style.color, style.textDecoration, style.textShadows,
-            style.letterSpacing,
+            style.letterSpacing, tabularNums = style.tabularNums,
         )
     }
 }

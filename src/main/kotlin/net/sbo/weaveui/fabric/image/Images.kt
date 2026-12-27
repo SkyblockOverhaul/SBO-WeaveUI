@@ -28,6 +28,7 @@ import kotlin.math.ceil
  * - `modid:path/file.jpg`, `.jpeg`, `.bmp`, `.tga`, `.apng`, `.webp` → decoded by [RasterDecoder] off the render thread
  * - `file:<folder>/<path>` → a file in a folder registered with [addFolder]. PNG (also APNG), JPEG, BMP, GIF, TGA and SVG.
  *   The format comes from the file content. Call [invalidate] or [invalidateFolder] when files change on disk.
+ * - `data:image/svg+xml,<svg …>` or `data:image/png;base64,…` → the image itself, handy for shapes made in code
  */
 object Images {
     class Entry(
@@ -58,6 +59,16 @@ object Images {
         private var failed = false
         private var disposed = false
         private val serial = gifCounter++
+
+        /** How many frames there are, or `null` while it still decodes. */
+        internal val count: Int? get() = if (pending.isDone && !pending.isCompletedExceptionally) pending.join().images.size else null
+
+        /** The pixels of a frame that was not uploaded yet, else `null`. */
+        internal fun pixels(): IntArray? {
+            val f = if (count == 1 && !disposed) pending.join() else return null
+            val image = f.images[0] ?: return null
+            return IntArray(f.width * f.height) { image.getPixel(it % f.width, it / f.width) }
+        }
 
         fun frame(): Texture? {
             if (disposed || failed) return null
@@ -234,8 +245,31 @@ object Images {
         return Entry(src, size.first.toFloat(), size.second.toFloat(), null, null, Animation(src, CompletableFuture.supplyAsync(decode, decoder)))
     }
 
+    private val inline = ArrayDeque<String>()
+
+    /** Code can make a new source for every value, so only the last [MAX_INLINE] stay loaded. */
+    private fun loadData(src: String): Entry? {
+        val name = src.take(60)
+        val data = DataUri.parse(src) ?: run {
+            Log.warnOnce("WeaveUI: invalid image src '$name' (expected 'data:<type>[;base64],<content>')")
+            return null
+        }
+        return try {
+            val entry = if (data.type == "image/svg+xml") svgEntry(src, data.bytes.toString(Charsets.UTF_8)) else rasterEntry(src, data.bytes, "")
+            inline += src
+            if (inline.size > MAX_INLINE) invalidate(inline.removeFirst())
+            entry
+        } catch (e: Exception) {
+            Log.warnOnce("WeaveUI: failed to load image '$name': $e")
+            null
+        }
+    }
+
+    private const val MAX_INLINE = 128
+
     private fun load(src: String): Entry? {
         if (src.startsWith(FILE)) return loadFile(src)
+        if (src.startsWith(DataUri.PREFIX)) return loadData(src)
         val id = Identifier.tryParse(src) ?: run {
             Log.warnOnce("WeaveUI: invalid image src '$src' (expected 'modid:path/file.png', '.svg' or '.gif')")
             return null
@@ -380,20 +414,20 @@ object Images {
     /**
      * [entry] with CSS `filter` operations applied to its pixels, drawn at [pixelWidth]x[pixelHeight] physical pixels.
      * Color-only filters on PNGs keep the natural size (pixel art stays crisp); blurs and silhouettes work at the
-     * on-screen size (PNGs are scaled up nearest-neighbour first). Decoded raster images (GIF, APNG, files) are not filtered (`null`).
+     * on-screen size (PNGs are scaled up nearest-neighbour first). Images with several frames are not filtered (`null`).
      */
     fun filtered(entry: Entry, pixelWidth: Int, pixelHeight: Int, color: Int, ops: List<ImageOp>): Texture? {
-        if (entry.animation != null) return null
-        val natural = entry.pngId != null && !ImageFilters.needsResolution(ops)
-        val w = if (natural) entry.width.toInt() else pixelWidth.coerceIn(1, 2048)
-        val h = if (natural) entry.height.toInt() else pixelHeight.coerceIn(1, 2048)
+        if (entry.animation != null && entry.animation.count != 1) return null
+        val natural = entry.svg == null && !ImageFilters.needsResolution(ops)
+        val step = if (natural) 1 else blurStep(ops)
+        val w = if (natural) entry.width.toInt() else (pixelWidth / step).coerceIn(1, 2048)
+        val h = if (natural) entry.height.toInt() else (pixelHeight / step).coerceIn(1, 2048)
         val pxPerGui = guiScale() * w / pixelWidth.coerceAtLeast(1)
         val key = FilterKey(entry.src, w, h, if (entry.svgSource != null) color else 0, ops, pxPerGui)
         filteredTextures[key]?.let { return it }
         val src = try {
-            val pngId = entry.pngId
-            if (pngId != null) {
-                val png = pngPixels(pngId) ?: return null
+            if (entry.svg == null) {
+                val png = (if (entry.pngId != null) pngPixels(entry.pngId) else stillPixels(entry)) ?: return null
                 if (png.width == w && png.height == h) png.argb else IntArray(w * h) { i ->
                     png.argb[(i / w * png.height / h) * png.width + (i % w * png.width / w)]
                 }
@@ -414,6 +448,30 @@ object Images {
             filteredTextures.remove(oldest)?.let { DynamicImageTexture.release(it.id) }
         }
         return tex
+    }
+
+    /** A wide blur leaves no fine detail, so it works on a smaller copy. That is many times faster and looks the same. */
+    private fun blurStep(ops: List<ImageOp>): Int {
+        val sigma = ops.maxOf { if (it is ImageOp.Blur) it.sigma else 0f } * guiScale()
+        return (sigma / 3f).toInt().coerceIn(1, 16)
+    }
+
+    /** The pixels of a decoded image with a single frame, like a picture from a folder. */
+    private fun stillPixels(entry: Entry): Pixels? {
+        val src = entry.src
+        pngPixels[src]?.let { return it }
+        entry.animation?.pixels()?.let { return remember(src, Pixels(it, entry.width.toInt(), entry.height.toInt())) }
+        val file = file(src)
+        val bytes = if (file != null) java.nio.file.Files.readAllBytes(file)
+            else Identifier.tryParse(src)?.let { Minecraft.getInstance().resourceManager.getResource(it).orElse(null) }?.open()?.use { it.readAllBytes() } ?: return null
+        val image = RasterDecoder.sniff(bytes, src)?.let { RasterDecoder.decode(bytes, it) {} } ?: return null
+        return remember(src, Pixels(image.frames[0], image.width, image.height))
+    }
+
+    private fun remember(src: String, px: Pixels): Pixels {
+        pngPixels[src] = px
+        if (pngPixels.size > 8) pngPixels.remove(pngPixels.keys.first())
+        return px
     }
 
     /** Decoded PNG pixels (a few, for filters whose values animate). */
