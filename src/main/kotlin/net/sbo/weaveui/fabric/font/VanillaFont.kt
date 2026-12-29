@@ -6,6 +6,8 @@ import net.minecraft.network.chat.Style
 import net.minecraft.util.FormattedCharSequence
 import net.sbo.weaveui.core.layout.FontMetrics
 import net.sbo.weaveui.core.layout.TextStyle
+import org.joml.Matrix3x2f
+import org.joml.Matrix3x2fc
 
 /**
  * Minecraft's built-in font (`font-family: minecraft`). Its glyphs are 8px tall at scale 1 (7 above the baseline),
@@ -29,7 +31,7 @@ object VanillaFont {
 
     /** Sequences and native widths (scale 1) of recently drawn texts, one map per [variant]: drawn every frame. */
     private val sequences = Array(4) { Lru<FormattedCharSequence>(2048) }
-    private val widths = Array(4) { Lru<Int>(4096) }
+    private val widths = Array(4) { Lru<Float>(4096) }
 
     /**
      * [text] as drawn characters. Unlike `Component.literal`, this never interprets `§`: formatting codes are already
@@ -40,12 +42,21 @@ object VanillaFont {
         return sequences[v].getOrPut(text) { FormattedCharSequence.forward(text, styles[v]) }
     }
 
+    /** Not rounded like in `Font.width`: with a replaced font every colored part of a line would get a gap behind it. */
     fun width(text: String, style: TextStyle): Float {
         val v = variant(style)
-        return widths[v].getOrPut(text) { font.width(sequence(text, style)) } * scale(style)
+        return widths[v].getOrPut(text) { font.splitter.stringWidth(sequence(text, style)) } * scale(style)
     }
 
-    private data class PreparedKey(val text: FormattedCharSequence, val color: Int, val shadow: Boolean, val x: Float, val y: Float)
+    /** Learns where each text lands on the screen. Without one the prepared text is the same for every pose. */
+    var aim: TextAim? = null
+        set(value) {
+            field = value
+            prepared.clear()
+        }
+
+    /** [pose] only counts for an [aim]. */
+    private data class PreparedKey(val text: FormattedCharSequence, val color: Int, val shadow: Boolean, val x: Float, val y: Float, val pose: Matrix3x2fc?)
 
     /**
      * Glyphs of recently drawn texts at [x], [y] (in the font's unscaled space). Minecraft prepares every text again
@@ -55,8 +66,19 @@ object VanillaFont {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<PreparedKey, Font.PreparedText>?) = size > 2048
     }
 
-    fun prepared(text: FormattedCharSequence, color: Int, shadow: Boolean, x: Float, y: Float): Font.PreparedText =
-        prepared.getOrPut(PreparedKey(text, color, shadow, x, y)) { font.prepareText(text, x, y, color, shadow, false, 0) }
+    fun prepared(text: FormattedCharSequence, color: Int, shadow: Boolean, x: Float, y: Float, pose: Matrix3x2fc): Font.PreparedText {
+        val aim = aim ?: return prepared.getOrPut(PreparedKey(text, color, shadow, x, y, null)) { font.prepareText(text, x, y, color, shadow, false, 0) }
+        prepared[PreparedKey(text, color, shadow, x, y, pose)]?.let { return it }
+        var keep = false
+        aim.begin(pose)
+        val result = try {
+            font.prepareText(text, x, y, color, shadow, false, 0)
+        } finally {
+            keep = aim.end()
+        }
+        if (keep) prepared[PreparedKey(text, color, shadow, x, y, Matrix3x2f(pose))] = result
+        return result
+    }
 
     fun clearCaches() {
         sequences.forEach { it.clear() }

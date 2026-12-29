@@ -363,6 +363,9 @@ object CommandRenderer {
     private val textRuns = ArrayList<Font.PreparedText>()
     private val textSequences = ArrayList<FormattedCharSequence>()
     private val textPose = Matrix3x2f()
+
+    /** [textPose] with [textScale], the way the text is drawn. */
+    private val fontPose = Matrix3x2f()
     private var textScale = 1f
     private var textScissor: ScreenRectangle? = null
 
@@ -375,6 +378,7 @@ object CommandRenderer {
         if (textRuns.isEmpty()) {
             textPose.set(pose)
             textScale = scale
+            fontPose.set(pose).scale(scale, scale)
             textScissor = scissor
         }
         // y is the top of the style's ascent; the Minecraft font's baseline is 7px below its top at scale 1.
@@ -382,7 +386,7 @@ object CommandRenderer {
         val sequence = VanillaFont.sequence(text, t.style)
         textSequences += sequence
         // Glyphs prepared in an earlier frame, already at their place in the (scaled) font space.
-        textRuns += VanillaFont.prepared(sequence, color, shadow, x / scale, (y + ascent) / scale - 7f)
+        textRuns += VanillaFont.prepared(sequence, color, shadow, x / scale, (y + ascent) / scale - 7f, fontPose)
     }
 
     private fun samePose(a: Matrix3x2f, b: Matrix3x2f) =

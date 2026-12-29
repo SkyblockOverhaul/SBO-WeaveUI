@@ -15,6 +15,8 @@ import net.sbo.weaveui.core.dsl.NodeBuilder
 import net.sbo.weaveui.fabric.font.FontManager
 import net.sbo.weaveui.fabric.render.CommandRenderer
 import net.sbo.weaveui.fabric.resources.Stylesheets
+import org.joml.Matrix3x2f
+import kotlin.math.roundToInt
 
 /**
  * A WeaveUI document drawn on the HUD (or over any screen) instead of in a screen of its own, for overlays and trackers:
@@ -85,7 +87,10 @@ class WeaveUIHud(private val stylesheets: List<String> = emptyList()) {
         return Rect(rect.x - origin.x, rect.y - origin.y, rect.width, rect.height)
     }
 
-    /** Draws the content with its top left corner at GUI position ([x], [y]), [scale] times its size. */
+    /**
+     * Draws the content with its top left corner at GUI position ([x], [y]), [scale] times its size. The corner moves to the nearest pixel
+     * of the screen, because letters and thin lines between two pixels lose a part of them.
+     */
     fun draw(ctx: GuiGraphicsExtractor, x: Float, y: Float, scale: Float = 1f) {
         val window = Minecraft.getInstance().window
         val mcScale = window.guiScale.toFloat().coerceAtLeast(1f)
@@ -104,6 +109,7 @@ class WeaveUIHud(private val stylesheets: List<String> = emptyList()) {
                 val pose = ctx.pose()
                 pose.pushMatrix()
                 pose.translate(x, y)
+                snap(pose, mcScale)
                 pose.scale(scale, scale)
                 CommandRenderer.draw(ctx, commands)
                 pose.popMatrix()
@@ -111,6 +117,13 @@ class WeaveUIHud(private val stylesheets: List<String> = emptyList()) {
         } finally {
             FontManager.activeScale = before
         }
+    }
+
+    /** A turned pose stays, there every letter lies between pixels. */
+    private fun snap(pose: Matrix3x2f, pixels: Float) {
+        if (pose.m01 != 0f || pose.m10 != 0f) return
+        pose.m20 = (pose.m20 * pixels).roundToInt() / pixels
+        pose.m21 = (pose.m21 * pixels).roundToInt() / pixels
     }
 
     /** Unmounts the content (runs effect cleanups); stylesheet reloads skip it from then on. */

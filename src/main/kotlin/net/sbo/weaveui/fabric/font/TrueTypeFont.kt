@@ -5,14 +5,19 @@ import org.lwjgl.PointerBuffer
 import org.lwjgl.system.MemoryStack
 import org.lwjgl.system.MemoryUtil
 import org.lwjgl.util.freetype.FT_Face
+import org.lwjgl.util.freetype.FT_Matrix
 import org.lwjgl.util.freetype.FreeType
 import java.nio.ByteBuffer
 
 /**
  * A TrueType/OpenType font face loaded with FreeType (the same library Minecraft uses for its TTF fonts).
  * All sizes are in physical pixels. Thread-safe via FreeType's global lock.
+ *
+ * [bold] and [oblique] change the outlines of a font that has no face of its own for that, like browsers do.
  */
-class TrueTypeFont(val name: String, data: ByteArray) : AutoCloseable {
+class TrueTypeFont @JvmOverloads constructor(
+    val name: String, data: ByteArray, private val bold: Boolean = false, private val oblique: Boolean = false
+) : AutoCloseable {
     private val buffer: ByteBuffer = MemoryUtil.memAlloc(data.size).put(data).flip()
     private val face: FT_Face
     private var currentPx = -1
@@ -70,9 +75,12 @@ class TrueTypeFont(val name: String, data: ByteArray) : AutoCloseable {
         synchronized(FreeTypeUtil.LIBRARY_LOCK) {
             setSize(px)
             if (FreeType.FT_Load_Glyph(face, index, loadFlags) != 0) 0f
-            else face.glyph()!!.advance().x() / 64f
+            else face.glyph()!!.advance().x() / 64f + strength(px)
         }
     }
+
+    /** How much wider a letter without a bold face gets, in pixels. */
+    private fun strength(px: Int) = if (bold) px / BOLD else 0f
 
     /** Like the other [advance], but with [tabular] every digit gets the room of the widest one. */
     fun advance(codepoint: Int, px: Int, tabular: Boolean): Float =
@@ -84,6 +92,12 @@ class TrueTypeFont(val name: String, data: ByteArray) : AutoCloseable {
             setSize(px)
             if (FreeType.FT_Load_Glyph(face, index, loadFlags) != 0) return null
             val slot = face.glyph()!!
+            if (slot.format() == FreeType.FT_GLYPH_FORMAT_OUTLINE) {
+                if (bold) FreeType.FT_Outline_EmboldenXY(slot.outline(), (strength(px) * 64).toLong(), 0)
+                if (oblique) MemoryStack.stackPush().use { stack ->
+                    FreeType.FT_Outline_Transform(slot.outline(), FT_Matrix.malloc(stack).xx(ONE).xy(SLANT).yx(0).yy(ONE))
+                }
+            }
             if (FreeType.FT_Render_Glyph(slot, FreeType.FT_RENDER_MODE_LIGHT) != 0) return null
             val bmp = slot.bitmap()
             val w = bmp.width()
@@ -94,7 +108,7 @@ class TrueTypeFont(val name: String, data: ByteArray) : AutoCloseable {
                 val src = bmp.buffer(kotlin.math.abs(pitch) * rows) ?: return null
                 for (y in 0 until rows) for (x in 0 until w) pixels[y * w + x] = src.get(y * pitch + x)
             }
-            return Bitmap(slot.advance().x() / 64f, slot.bitmap_left(), slot.bitmap_top(), w, rows, pixels)
+            return Bitmap(slot.advance().x() / 64f + strength(px), slot.bitmap_left(), slot.bitmap_top(), w, rows, pixels)
         }
     }
 
@@ -105,5 +119,12 @@ class TrueTypeFont(val name: String, data: ByteArray) : AutoCloseable {
 
     private companion object {
         val DIGITS = '0'.code..'9'.code
+
+        /** One part in this many of the font size. */
+        const val BOLD = 24f
+        const val ONE = 0x10000L
+
+        /** 12 degrees, the slant of most italics. */
+        const val SLANT = 0x366AL
     }
 }

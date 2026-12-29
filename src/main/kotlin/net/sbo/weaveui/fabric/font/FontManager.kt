@@ -47,14 +47,19 @@ object FontManager : TextMeasurer {
     /** Files above this size are not loaded. */
     const val MAX_FILE_BYTES = 16L * 1024 * 1024
 
+    /** Weights from here on are bold. */
+    private const val BOLD = 600
+
     /**
-     * Registers a TTF/OTF file on disk as [family] for every weight and both styles, for fonts users drop into a folder.
+     * Registers a TTF/OTF file on disk as [family] for the given weights and both styles, for fonts users drop into a folder.
      * Registering the same path again after the file changed loads it again. The old face stays open for text laid out with it.
      */
-    fun registerFile(family: String, path: java.nio.file.Path) {
+    @JvmOverloads
+    fun registerFile(family: String, path: java.nio.file.Path, minWeight: Int = 1, maxWeight: Int = 1000) {
         val location = FILE + path.toAbsolutePath().normalize()
-        if (loaded.remove(location) != null || location in families[family.lowercase()]?.faces?.values.orEmpty()) unregister(family)
-        register(family, 1, 1000, false, location)
+        forget(location)
+        if (location in families[family.lowercase()]?.faces?.values.orEmpty()) unregister(family)
+        register(family, minWeight, maxWeight, false, location)
     }
 
     /**
@@ -63,11 +68,13 @@ object FontManager : TextMeasurer {
      */
     fun unregister(family: String) {
         val removed = families.remove(family.lowercase()) ?: return
-        for (location in removed.faces.values) loaded.remove(location)
+        removed.faces.values.forEach(::forget)
         widthCache.clear()
         fontCache.clear()
         forgetLastStyle()
     }
+
+    private fun forget(location: String) = FACES.forEach { loaded.remove(location + it) }
 
     /**
      * `@font-face` rules of a stylesheet. Like [register] they are global (fonts are resources, shared by every
@@ -138,31 +145,36 @@ object FontManager : TextMeasurer {
         val candidates = family.faces.entries.filter { it.key.italic == style.italic }.ifEmpty { family.faces.entries.toList() }
         val w = style.fontWeight
         val best = candidates.minByOrNull { (f, _) -> if (w < f.min) f.min - w else if (w > f.max) w - f.max else 0 } ?: return null
-        return load(best.value)
+        return load(best.value, bold = w >= BOLD && best.key.min < BOLD, oblique = style.italic && !best.key.italic)
     }
 
-    private fun load(location: String): TrueTypeFont? {
-        if (loaded.containsKey(location)) return loaded[location]
-        val font = if (location.startsWith(FILE)) file(location) else try {
+    /** What [load] adds to a location for a face without its own file: none, bold, oblique, both. */
+    private val FACES = listOf("", "#bold", "#oblique", "#bold#oblique")
+
+    /** With [bold] or [oblique] the font has no such face, so the outlines of the plain one are changed. */
+    private fun load(location: String, bold: Boolean, oblique: Boolean): TrueTypeFont? {
+        val key = location + FACES[(if (bold) 1 else 0) + if (oblique) 2 else 0]
+        if (loaded.containsKey(key)) return loaded[key]
+        val font = if (location.startsWith(FILE)) file(location, bold, oblique) else try {
             val id = Identifier.parse(location)
             val res = Minecraft.getInstance().resourceManager.getResource(id)
             if (res.isEmpty) {
                 Log.warn("WeaveUI: font '$location' not found"); null
-            } else TrueTypeFont(location, res.get().open().use { it.readBytes() })
+            } else TrueTypeFont(location, res.get().open().use { it.readBytes() }, bold, oblique)
         } catch (e: Throwable) {
             Log.warn("WeaveUI: failed to load font '$location': $e")
             null
         }
-        loaded[location] = font
+        loaded[key] = font
         return font
     }
 
-    private fun file(location: String): TrueTypeFont? = try {
+    private fun file(location: String, bold: Boolean, oblique: Boolean): TrueTypeFont? = try {
         val path = java.nio.file.Path.of(location.removePrefix(FILE))
         if (java.nio.file.Files.size(path) > MAX_FILE_BYTES) {
             Log.warn("WeaveUI: font file '$path' is larger than ${MAX_FILE_BYTES / 1024 / 1024} MB")
             null
-        } else TrueTypeFont(location, java.nio.file.Files.readAllBytes(path))
+        } else TrueTypeFont(location, java.nio.file.Files.readAllBytes(path), bold, oblique)
     } catch (e: Throwable) {
         Log.warn("WeaveUI: failed to load font file '$location': $e")
         null
